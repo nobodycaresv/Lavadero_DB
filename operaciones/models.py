@@ -1,18 +1,51 @@
 from django.db import models
 
-# Create your models here.
 
 class Turno(models.Model):
     id_turno = models.AutoField(primary_key=True)
-    cliente = models.ForeignKey("clientes.Cliente", on_delete=models.PROTECT, related_name="turnos")
-    vehiculo = models.ForeignKey("clientes.Vehiculo", on_delete=models.PROTECT, related_name="turnos")
-    servicio = models.ForeignKey("catalogos.Servicio", on_delete=models.PROTECT, related_name="turnos")
-    estado = models.ForeignKey("catalogos.Estado", on_delete=models.PROTECT, related_name="+")
+    cliente = models.ForeignKey(
+        "clientes.Cliente",
+        on_delete=models.PROTECT,
+        related_name="turnos",
+        null=True,
+        blank=True,
+    )
+    vehiculo = models.ForeignKey(
+        "clientes.Vehiculo",
+        on_delete=models.PROTECT,
+        related_name="turnos",
+        null=True,
+        blank=True,
+    )
+    servicio = models.ForeignKey(
+        "catalogos.Servicio",
+        on_delete=models.PROTECT,
+        related_name="turnos",
+    )
+    estado = models.ForeignKey(
+        "catalogos.Estado",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
     fecha = models.DateField()
     hora = models.TimeField()
 
+    # Datos temporales mientras el turno está pendiente (se persisten en Cliente/Vehiculo al confirmar)
+    solicitante_nombre = models.CharField(max_length=100, blank=True, default="")
+    solicitante_apellido = models.CharField(max_length=100, blank=True, default="")
+    solicitante_telefono = models.CharField(max_length=20, blank=True, default="")
+    solicitante_email = models.EmailField(max_length=100, blank=True, default="")
+    solicitante_patente = models.CharField(max_length=10, blank=True, default="")
+    solicitante_marca = models.CharField(max_length=50, blank=True, default="Sin especificar")
+
+    # Control de validación por Gmail (ventana de 5 minutos)
+    email_validado = models.BooleanField(default=False)
+    token_validacion_email = models.CharField(max_length=64, blank=True, null=True)
+    token_expira_en = models.DateTimeField(blank=True, null=True)
+
     def __str__(self):
-        return f"Turno #{self.id_turno} - {self.vehiculo.patente}"
+        patente = self.vehiculo.patente if self.vehiculo else (self.solicitante_patente or "SIN-PATENTE")
+        return f"Turno #{self.id_turno} - {patente}"
 
 
 class FichaTecnica(models.Model):
@@ -51,6 +84,7 @@ class DetalleServicio(models.Model):
 
     def __str__(self):
         return f"Detalle #{self.id_detalle} (Orden {self.orden_id})"
+
 
 class ConsumoInsumo(models.Model):
     id_consumo = models.AutoField(primary_key=True)

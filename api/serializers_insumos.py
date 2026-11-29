@@ -10,6 +10,55 @@ from .validadores import validar_fecha_hora_actual
 from insumos.models import Compra, DetalleCompra, Insumo, MovimientoStock, Proveedor
 
 
+class ProveedorSerializer(serializers.ModelSerializer):
+    compras_count = serializers.IntegerField(source="compras.count", read_only=True)
+
+    class Meta:
+        model = Proveedor
+        fields = ["id_proveedor", "nombre", "cuit", "telefono", "email", "compras_count"]
+        read_only_fields = ["id_proveedor", "compras_count"]
+        extra_kwargs = {
+            "cuit": {"required": False, "allow_blank": True, "allow_null": True},
+        }
+
+    def validate_nombre(self, value):
+        nombre = " ".join(value.strip().split())
+        if not nombre:
+            raise serializers.ValidationError("El nombre del proveedor es obligatorio.")
+        if nombre.isdigit() or not re.search(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]", nombre):
+            raise serializers.ValidationError("El nombre no puede ser solo números ni carecer de letras.")
+        if not re.fullmatch(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9 .,&'/-]+", nombre):
+            raise serializers.ValidationError("El nombre contiene caracteres no permitidos.")
+        return nombre
+
+    def validate_cuit(self, value):
+        limpio = re.sub(r"\D", "", (value or "").strip())
+        if not limpio:
+            return None
+        if len(limpio) != 11:
+            raise serializers.ValidationError("El CUIT debe tener exactamente 11 números (ej. 20123456789).")
+        return f"{limpio[:2]}-{limpio[2:10]}-{limpio[10]}"
+
+    def validate_telefono(self, value):
+        telefono = (value or "").strip()
+        if not telefono:
+            raise serializers.ValidationError("El teléfono es obligatorio.")
+        if not re.fullmatch(r"[0-9+\-\s()]+", telefono):
+            raise serializers.ValidationError("El teléfono solo puede contener números y símbolos válidos (+, -, espacios).")
+        digitos = re.sub(r"\D", "", telefono)
+        if len(digitos) < 7 or len(digitos) > 15:
+            raise serializers.ValidationError("El teléfono debe tener entre 7 y 15 dígitos.")
+        return telefono
+
+    def validate_email(self, value):
+        email = (value or "").strip().lower()
+        if not email or email.startswith("@"):
+            raise serializers.ValidationError("Ingresá un correo electrónico válido (no puede empezar con @).")
+        if not re.fullmatch(r"[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}", email):
+            raise serializers.ValidationError("Ingresá un correo electrónico válido (ej. ventas@proveedor.com).")
+        return email
+
+
 class InsumoSerializer(serializers.ModelSerializer):
     stock_bajo = serializers.SerializerMethodField()
 

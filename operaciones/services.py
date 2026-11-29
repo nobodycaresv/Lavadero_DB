@@ -1,9 +1,13 @@
 import calendar
-from datetime import date, time
+from datetime import date, time, timedelta
+import logging
 import re
 from urllib.parse import quote
+import uuid
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.mail import send_mail
 from django.db import transaction
 from django.utils import timezone
 
@@ -11,6 +15,7 @@ from catalogos.models import Estado, Servicio
 from clientes.models import Cliente, Vehiculo
 from operaciones.models import Turno
 
+logger = logging.getLogger(__name__)
 
 # Bloques de 2 horas dentro de la franja 09:00 a 19:00
 HORARIOS_DISPONIBLES = [
@@ -22,6 +27,7 @@ HORARIOS_DISPONIBLES = [
 ]
 
 DURACION_BLOQUE_HORAS = 2
+MINUTOS_VALIDACION_GMAIL = 5
 
 RE_NOMBRE_APELLIDO = re.compile(r"^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*$")
 RE_EMAIL = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
@@ -141,39 +147,173 @@ def validar_fecha_y_bloque(fecha: date, hora: time) -> None:
         raise ValidationError("No se puede reservar un bloque horario que ya pasó el día de hoy.")
 
 
+def _obtener_datos_turno(turno: Turno) -> dict:
+    nombre = turno.cliente.nombre if turno.cliente else turno.solicitante_nombre
+    apellido = turno.cliente.apellido if turno.cliente else turno.solicitante_apellido
+    telefono = turno.cliente.telefono if turno.cliente else turno.solicitante_telefono
+    email = turno.cliente.email if turno.cliente else turno.solicitante_email
+    patente = turno.vehiculo.patente if turno.vehiculo else turno.solicitante_patente
+
+    if turno.vehiculo:
+        marca = (turno.vehiculo.marca or "").strip()
+        modelo = (turno.vehiculo.modelo or "").strip()
+        vehiculo_texto = marca if modelo.lower() in ("", "sin especificar", "none") else f"{marca} {modelo}".strip()
+    else:
+        marca = (turno.solicitante_marca or "").strip()
+        vehiculo_texto = marca if marca.lower() not in ("", "sin especificar", "none") else ""
+
+    return {
+        "nombre": nombre,
+        "apellido": apellido,
+        "telefono": telefono,
+        "email": email,
+        "patente": patente,
+        "vehiculo_texto": vehiculo_texto,
+    }
+
+
+def _obtener_numero_lavadero() -> str:
+    """Devuelve el número de WhatsApp del lavadero configurado en settings (solo dígitos)."""
+    # IMPORTANTE: Configurar WHATSAPP_LAVADERO_NUMERO en settings.py / .env con el número del lavadero.
+    raw = getattr(settings, "WHATSAPP_LAVADERO_NUMERO", "") or ""
+    return "".join(ch for ch in str(raw) if ch.isdigit())
+
+
 def construir_mensaje_whatsapp(turno: Turno) -> dict:
-    """Arma el resumen con los datos del turno para enviar y validar por WhatsApp."""
+    """Arma el resumen con los datos del turno para enviar al WhatsApp del lavadero."""
     hora_inicio = turno.hora
     hora_fin = time(
         (hora_inicio.hour + DURACION_BLOQUE_HORAS) % 24,
         hora_inicio.minute,
     )
-    marca = (turno.vehiculo.marca or "").strip()
-    modelo = (turno.vehiculo.modelo or "").strip()
-    vehiculo_texto = marca if modelo.lower() in ("", "sin especificar", "none") else f"{marca} {modelo}".strip()
+    datos = _obtener_datos_turno(turno)
+    vehiculo_parte = f"{datos['vehiculo_texto']} ({datos['patente']})".strip() if datos["vehiculo_texto"] else f"({datos['patente']})".strip()
 
     mensaje = (
-        f"Hola {turno.cliente.nombre}! Recibimos tu solicitud de turno en el lavadero:\n"
-        f"- Cliente: {turno.cliente.nombre} {turno.cliente.apellido}\n"
-        f"- Teléfono: {turno.cliente.telefono}\n"
-        f"- Correo: {turno.cliente.email}\n"
-        f"- Vehículo: {vehiculo_texto} ({turno.vehiculo.patente})\n"
+        f"Buenas, te envío los datos de mi turno ya validado por correo:\n"
+        f"- Cliente: {datos['nombre']} {datos['apellido']}\n"
+        f"- Teléfono: {datos['telefono']}\n"
+        f"- Correo: {datos['email']}\n"
+        f"- Vehículo: {vehiculo_parte}\n"
         f"- Servicio: {turno.servicio.nombre_servicio}\n"
         f"- Fecha: {turno.fecha.strftime('%d/%m/%Y')}\n"
         f"- Horario (bloque de 2 hs): {hora_inicio.strftime('%H:%M')} a {hora_fin.strftime('%H:%M')}\n"
-        f"- Estado actual: {turno.estado.nombre}\n"
-        f"Respondé CONFIRMAR para validar tu turno."
+        f"- Estado actual: {turno.estado.nombre}"
     )
-    telefono_digitos = "".join(ch for ch in (turno.cliente.telefono or "") if ch.isdigit())
-    wa_url = f"https://wa.me/{telefono_digitos}?text={quote(mensaje)}" if telefono_digitos else ""
+    numero_lavadero = _obtener_numero_lavadero()
+    wa_url = f"https://wa.me/{numero_lavadero}?text={quote(mensaje)}" if numero_lavadero else ""
 
     return {
         "turno_id": turno.id_turno,
-        "telefono": turno.cliente.telefono,
+        "telefono": turno.solicitante_telefono or (turno.cliente.telefono if turno.cliente else ""),
+        "numero_lavadero": numero_lavadero,
         "mensaje": mensaje,
         "whatsapp_url": wa_url,
         "estado": turno.estado.nombre,
     }
+
+
+def _enviar_correo_validacion_gmail(turno: Turno) -> None:
+    """Envía el correo de validación con vigencia de 5 minutos al correo del solicitante."""
+    destinatario = turno.solicitante_email or (turno.cliente.email if turno.cliente else "")
+    if not destinatario:
+        return
+
+    # IMPORTANTE: SITE_BASE_URL debe apuntar a la URL pública/local del backend para que abra el enlace de Gmail.
+    base_url = getattr(settings, "SITE_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
+    enlace_validacion = f"{base_url}/api/turnos/{turno.id_turno}/validar-email?token={turno.token_validacion_email}"
+
+    asunto = "Rosario Estética Vehicular — Validá tu solicitud de turno (5 min)"
+    cuerpo = (
+        f"Hola {turno.solicitante_nombre},\n\n"
+        f"Recibimos tu solicitud de turno para el {turno.fecha.strftime('%d/%m/%Y')} "
+        f"a las {turno.hora.strftime('%H:%M')} ({turno.servicio.nombre_servicio}).\n\n"
+        f"Tenés {MINUTOS_VALIDACION_GMAIL} minutos para validar tu correo ingresando a este enlace:\n"
+        f"{enlace_validacion}\n\n"
+        f"Si no solicitaste este turno, ignorá este mensaje."
+    )
+    from_email = getattr(settings, "DEFAULT_FROM_EMAIL", None) or getattr(settings, "EMAIL_HOST_USER", "no-reply@rosarioestetica.com")
+
+    try:
+        send_mail(
+            subject=asunto,
+            message=cuerpo,
+            from_email=from_email,
+            recipient_list=[destinatario],
+            fail_silently=False,
+        )
+    except Exception as exc:
+        logger.warning("No se pudo enviar correo de validación para Turno #%s: %s", turno.id_turno, exc)
+
+
+@transaction.atomic
+def _persistir_cliente_y_vehiculo_al_confirmar(turno: Turno) -> None:
+    """
+    Crea o actualiza Cliente y Vehiculo recién cuando el turno pasa a 'confirmado'.
+    """
+    datos = _obtener_datos_turno(turno)
+    patente_limpia = "".join((datos["patente"] or "").strip().upper().split())
+    marca_limpia = colapsar_espacios(datos["vehiculo_texto"]) or "Sin especificar"
+
+    # IMPORTANTE: of=("self",) evita FOR UPDATE sobre LEFT OUTER JOIN en PostgreSQL.
+    vehiculo = Vehiculo.objects.select_for_update(of=("self",)).select_related("cliente").filter(patente__iexact=patente_limpia).first()
+    if vehiculo:
+        cliente = vehiculo.cliente
+        cliente.nombre = datos["nombre"] or cliente.nombre
+        cliente.apellido = datos["apellido"] or cliente.apellido
+        cliente.telefono = datos["telefono"] or cliente.telefono
+        cliente.email = datos["email"] or cliente.email
+        campos_cliente = ["nombre", "apellido", "telefono", "email"]
+        if hasattr(cliente, "activo") and not cliente.activo:
+            cliente.activo = True
+            campos_cliente.append("activo")
+        cliente.save(update_fields=campos_cliente)
+
+        if marca_limpia and marca_limpia.lower() != "sin especificar":
+            vehiculo.marca = marca_limpia
+            campos_vehiculo = ["marca"]
+            if hasattr(vehiculo, "activo") and not vehiculo.activo:
+                vehiculo.activo = True
+                campos_vehiculo.append("activo")
+            vehiculo.save(update_fields=campos_vehiculo)
+        elif hasattr(vehiculo, "activo") and not vehiculo.activo:
+            vehiculo.activo = True
+            vehiculo.save(update_fields=["activo"])
+    else:
+        cliente = Cliente.objects.filter(email__iexact=datos["email"]).first() if datos["email"] else None
+        if cliente:
+            cliente.nombre = datos["nombre"] or cliente.nombre
+            cliente.apellido = datos["apellido"] or cliente.apellido
+            cliente.telefono = datos["telefono"] or cliente.telefono
+            campos_cliente = ["nombre", "apellido", "telefono"]
+            if hasattr(cliente, "activo") and not cliente.activo:
+                cliente.activo = True
+                campos_cliente.append("activo")
+            cliente.save(update_fields=campos_cliente)
+        else:
+            cliente_kwargs = {
+                "nombre": datos["nombre"],
+                "apellido": datos["apellido"],
+                "telefono": datos["telefono"],
+                "email": datos["email"],
+            }
+            if any(f.name == "activo" for f in Cliente._meta.fields):
+                cliente_kwargs["activo"] = True
+            cliente = Cliente.objects.create(**cliente_kwargs)
+
+        vehiculo_kwargs = {
+            "cliente": cliente,
+            "patente": patente_limpia,
+            "marca": marca_limpia,
+        }
+        if any(f.name == "modelo" for f in Vehiculo._meta.fields):
+            vehiculo_kwargs["modelo"] = ""
+        if any(f.name == "activo" for f in Vehiculo._meta.fields):
+            vehiculo_kwargs["activo"] = True
+        vehiculo = Vehiculo.objects.create(**vehiculo_kwargs)
+
+    turno.cliente = cliente
+    turno.vehiculo = vehiculo
 
 
 @transaction.atomic
@@ -190,9 +330,9 @@ def crear_turno(
     marca: str = "Sin especificar",
 ) -> dict:
     """
-    Crea un turno en estado 'pendiente' validando datos obligatorios,
-    ventana de 1 mes, bloque de 2 horas (09:00-19:00) y disponibilidad.
-    Resuelve el vehículo por patente sin pedir ID manual ni campo modelo.
+    Crea un turno en estado 'pendiente' sin registrar ni modificar Cliente o Vehiculo
+    todavía. Genera token de validación de 5 minutos y devuelve el enlace de WhatsApp
+    hacia el número del lavadero.
     """
     datos_contacto = validar_datos_contacto(nombre, apellido, telefono, email)
     validar_fecha_y_bloque(fecha, hora)
@@ -215,7 +355,8 @@ def crear_turno(
     estado_pendiente = obtener_estado_turno("pendiente")
     estado_cancelado = Estado.objects.filter(tipo="turno", nombre__iexact="cancelado").first()
 
-    turnos_dia = Turno.objects.select_for_update().filter(fecha=fecha, hora=hora_bloque)
+    # IMPORTANTE: Bloqueamos solo Turno con of=("self",) para evitar errores con ForeignKeys nullable.
+    turnos_dia = Turno.objects.select_for_update(of=("self",)).filter(fecha=fecha, hora=hora_bloque)
     if estado_cancelado:
         turnos_dia = turnos_dia.exclude(estado=estado_cancelado)
 
@@ -226,56 +367,27 @@ def crear_turno(
             f"del {fecha.strftime('%d/%m/%Y')} ya se encuentra reservado."
         )
 
-    vehiculo = Vehiculo.objects.select_related("cliente").filter(patente__iexact=patente_limpia).first()
-    if vehiculo:
-        cliente = vehiculo.cliente
-        cliente.nombre = datos_contacto["nombre"]
-        cliente.apellido = datos_contacto["apellido"]
-        cliente.telefono = datos_contacto["telefono"]
-        cliente.email = datos_contacto["email"]
-        if hasattr(cliente, "activo"):
-            cliente.activo = True
-            cliente.save(update_fields=["nombre", "apellido", "telefono", "email", "activo"])
-        else:
-            cliente.save(update_fields=["nombre", "apellido", "telefono", "email"])
-
-        vehiculo.marca = marca_limpia
-        campos_vehiculo = ["marca"]
-        if hasattr(vehiculo, "activo") and not vehiculo.activo:
-            vehiculo.activo = True
-            campos_vehiculo.append("activo")
-        vehiculo.save(update_fields=campos_vehiculo)
-    else:
-        cliente_kwargs = {
-            "nombre": datos_contacto["nombre"],
-            "apellido": datos_contacto["apellido"],
-            "telefono": datos_contacto["telefono"],
-            "email": datos_contacto["email"],
-        }
-        if any(f.name == "activo" for f in Cliente._meta.fields):
-            cliente_kwargs["activo"] = True
-        cliente = Cliente.objects.create(**cliente_kwargs)
-
-        vehiculo_kwargs = {
-            "cliente": cliente,
-            "patente": patente_limpia,
-            "marca": marca_limpia,
-        }
-        if any(f.name == "modelo" for f in Vehiculo._meta.fields):
-            vehiculo_kwargs["modelo"] = "Sin especificar"
-        if any(f.name == "activo" for f in Vehiculo._meta.fields):
-            vehiculo_kwargs["activo"] = True
-        vehiculo = Vehiculo.objects.create(**vehiculo_kwargs)
-
+    ahora = timezone.now()
+    # IMPORTANTE: cliente y vehiculo quedan en None hasta confirmar; datos van en solicitante_*.
     turno = Turno.objects.create(
-        cliente=cliente,
-        vehiculo=vehiculo,
+        cliente=None,
+        vehiculo=None,
         servicio=servicio,
         estado=estado_pendiente,
         fecha=fecha,
         hora=hora_bloque,
+        solicitante_nombre=datos_contacto["nombre"],
+        solicitante_apellido=datos_contacto["apellido"],
+        solicitante_telefono=datos_contacto["telefono"],
+        solicitante_email=datos_contacto["email"],
+        solicitante_patente=patente_limpia,
+        solicitante_marca=marca_limpia,
+        email_validado=False,
+        token_validacion_email=uuid.uuid4().hex,
+        token_expira_en=ahora + timedelta(minutes=MINUTOS_VALIDACION_GMAIL),
     )
 
+    _enviar_correo_validacion_gmail(turno)
     validacion_wh = construir_mensaje_whatsapp(turno)
     return {
         "turno": turno,
@@ -284,13 +396,47 @@ def crear_turno(
 
 
 @transaction.atomic
+def validar_token_email_turno(turno_id: int, token: str) -> Turno:
+    """Valida el token enviado a Gmail dentro de los 5 minutos."""
+    try:
+        turno = (
+            Turno.objects.select_for_update(of=("self",))
+            .select_related("estado", "servicio")
+            .get(pk=turno_id)
+        )
+    except Turno.DoesNotExist:
+        raise ValidationError("El turno indicado no existe.")
+
+    if turno.estado.nombre.lower() == "cancelado":
+        raise ValidationError("Este turno fue cancelado o su tiempo de validación expiró.")
+
+    if not token or turno.token_validacion_email != token:
+        raise ValidationError("El enlace de validación no es válido.")
+
+    if turno.token_expira_en and timezone.now() > turno.token_expira_en:
+        turno.estado = obtener_estado_turno("cancelado")
+        turno.token_validacion_email = None
+        turno.save(update_fields=["estado", "token_validacion_email"])
+        raise ValidationError("El enlace de validación expiró (superó los 5 minutos).")
+
+    turno.email_validado = True
+    turno.token_validacion_email = None
+    turno.save(update_fields=["email_validado", "token_validacion_email"])
+    return turno
+
+
+@transaction.atomic
 def confirmar_turno_desde_validacion(turno_id: int, aceptado_por_usuario: bool = True) -> Turno:
     """
-    Cambia el turno de 'pendiente' a 'confirmado' SOLO si el usuario aceptó la validación.
-    Si rechazó o no aceptó, lo pasa a 'cancelado'.
+    Cambia el turno a 'confirmado' (y persiste Cliente/Vehiculo) si aceptó,
+    o lo pasa a 'cancelado' si rechazó.
     """
     try:
-        turno = Turno.objects.select_for_update().select_related("estado").get(pk=turno_id)
+        turno = (
+            Turno.objects.select_for_update(of=("self",))
+            .select_related("estado", "cliente", "vehiculo")
+            .get(pk=turno_id)
+        )
     except Turno.DoesNotExist:
         raise ValidationError("El turno indicado no existe.")
 
@@ -302,30 +448,30 @@ def confirmar_turno_desde_validacion(turno_id: int, aceptado_por_usuario: bool =
         turno.save(update_fields=["estado"])
         return turno
 
+    # IMPORTANTE: Cliente y Vehiculo se crean/actualizan recién al confirmar, no en pendiente.
+    _persistir_cliente_y_vehiculo_al_confirmar(turno)
     turno.estado = obtener_estado_turno("confirmado")
-    turno.save(update_fields=["estado"])
+    turno.save(update_fields=["cliente", "vehiculo", "estado"])
     return turno
 
 
 @transaction.atomic
 def cambiar_estado_turno(turno_id: int, nuevo_estado_nombre: str) -> Turno:
     """
-    Permite cambiar entre pendiente, confirmado y cancelado,
-    impidiendo pasar a 'confirmado' sin validación explícita si viene desde pendiente.
+    Permite cambiar entre pendiente, confirmado y cancelado.
+    Cuando pasa a 'confirmado', crea/actualiza Cliente y Vehiculo y los enlaza al Turno.
     """
     try:
-        turno = Turno.objects.select_for_update().select_related("estado").get(pk=turno_id)
+        turno = (
+            Turno.objects.select_for_update(of=("self",))
+            .select_related("estado", "cliente", "vehiculo")
+            .get(pk=turno_id)
+        )
     except Turno.DoesNotExist:
         raise ValidationError("El turno indicado no existe.")
 
     estado_destino = obtener_estado_turno(nuevo_estado_nombre)
-    estado_actual_nombre = turno.estado.nombre.lower()
     estado_destino_nombre = estado_destino.nombre.lower()
-
-    if estado_actual_nombre == "pendiente" and estado_destino_nombre == "confirmado":
-        raise ValidationError(
-            "El turno está 'pendiente': solo puede pasar a 'confirmado' cuando el usuario acepte la validación."
-        )
 
     if estado_destino_nombre in ("pendiente", "confirmado"):
         estado_cancelado = Estado.objects.filter(tipo="turno", nombre__iexact="cancelado").first()
@@ -335,6 +481,12 @@ def cambiar_estado_turno(turno_id: int, nuevo_estado_nombre: str) -> Turno:
         if choque.exists():
             raise ValidationError("Ya existe otro turno activo en esa fecha y bloque horario.")
 
+    campos_a_guardar = ["estado"]
+    if estado_destino_nombre == "confirmado":
+        # IMPORTANTE: Al pasar a confirmado se persisten Cliente y Vehiculo y se vinculan al Turno.
+        _persistir_cliente_y_vehiculo_al_confirmar(turno)
+        campos_a_guardar.extend(["cliente", "vehiculo"])
+
     turno.estado = estado_destino
-    turno.save(update_fields=["estado"])
+    turno.save(update_fields=campos_a_guardar)
     return turno

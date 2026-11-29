@@ -1,7 +1,9 @@
 from decimal import Decimal
+from email.mime.image import MIMEImage
 from django.conf import settings
-from django.core.mail import send_mail
+from django.core.mail import EmailMultiAlternatives
 from django.db.models import Sum
+from django.utils.html import escape
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -66,6 +68,13 @@ class FacturaViewSet(
                 {"detail": "Ni la empresa del convenio ni el cliente tienen un email registrado."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        if not settings.EMAIL_HOST_USER or not settings.EMAIL_HOST_PASSWORD:
+            return Response(
+                {
+                    "detail": "Falta configurar EMAIL_HOST_USER y EMAIL_HOST_PASSWORD en el archivo .env para enviar correos reales."
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
 
         asunto = f"Factura {factura.numero_factura} - Rosario Estética Vehicular"
         cuerpo = (
@@ -78,9 +87,61 @@ class FacturaViewSet(
             f"- Total: ${factura.total}\n\n"
             f"Muchas gracias por confiar en Rosario Estética Vehicular."
         )
-        remitente = getattr(settings, "DEFAULT_FROM_EMAIL", "no-reply@rosarioesteticavehicular.com")
+        remitente = settings.DEFAULT_FROM_EMAIL
+
+        logo_path = settings.BASE_DIR / "core" / "static" / "core" / "img" / "logo.jpg"
+        modalidad = (
+            f"{factura.convenio.empresa.razon_social} ({factura.convenio.tipo_facturacion})"
+            if factura.convenio else "Particular"
+        )
+        if logo_path.exists():
+            logo_html = '<img src="cid:logo" width="220" alt="Rosario Estética Vehicular" style="display:block;margin:0 auto;">'
+        else:
+            logo_html = '<h1 style="margin:0;color:#ffffff;font-family:Arial,sans-serif;">ROSARIO</h1>'
+
+        def fila(etiqueta, valor):
+            return (
+                f'<tr><td align="center" style="padding:10px 0;border-bottom:1px solid #2a2a2a;">'
+                f'<div style="font-size:11px;letter-spacing:2px;color:#c0201b;text-transform:uppercase;">{etiqueta}</div>'
+                f'<div style="font-size:16px;color:#ffffff;margin-top:4px;">{escape(str(valor))}</div>'
+                f'</td></tr>'
+            )
+
+        html = f"""
+        <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#000000;">
+          <tr><td align="center" style="padding:30px 10px;">
+            <table width="480" cellpadding="0" cellspacing="0" style="background-color:#000000;border:1px solid #2a2a2a;font-family:Arial,sans-serif;">
+              <tr><td align="center" style="padding:30px 20px 10px;">{logo_html}</td></tr>
+              <tr><td align="center" style="padding:10px 20px;color:#ffffff;font-size:15px;">
+                Estimado/a {escape(factura.cliente.nombre)} {escape(factura.cliente.apellido)},<br>
+                adjuntamos el detalle de su comprobante.
+              </td></tr>
+              <tr><td style="padding:10px 30px;"><table width="100%" cellpadding="0" cellspacing="0">
+                {fila("N° de factura", factura.numero_factura)}
+                {fila("Fecha de emisión", factura.fecha_emision)}
+                {fila("Orden de trabajo", f"#{factura.orden_id}")}
+                {fila("Modalidad", modalidad)}
+                {fila("Total", f"${factura.total}")}
+              </table></td></tr>
+              <tr><td align="center" style="padding:20px;color:#888888;font-size:13px;">
+                Muchas gracias por confiar en Rosario Estética Vehicular.
+              </td></tr>
+            </table>
+          </td></tr>
+        </table>
+        """
+
         try:
-            send_mail(asunto, cuerpo, remitente, [destino], fail_silently=False)
+            mensaje = EmailMultiAlternatives(asunto, cuerpo, remitente, [destino])
+            mensaje.attach_alternative(html, "text/html")
+            mensaje.mixed_subtype = "related"
+            if logo_path.exists():
+                with open(logo_path, "rb") as archivo:
+                    imagen = MIMEImage(archivo.read())
+                imagen.add_header("Content-ID", "<logo>")
+                imagen.add_header("Content-Disposition", "inline", filename="logo.jpg")
+                mensaje.attach(imagen)
+            mensaje.send(fail_silently=False)
         except Exception as exc:
             return Response(
                 {"detail": f"No se pudo enviar el correo: {exc}"},

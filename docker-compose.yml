@@ -7,8 +7,6 @@
 #   - web -> aplicación Django
 # ============================================================
 
-version: '3.8'
-
 services:
   db:
     image: postgres:15-alpine
@@ -29,6 +27,8 @@ services:
       - .:/app
     ports:
       - "8000:8000"
+    env_file:
+      - .env
     environment:
       - DEBUG=1
       - SECRET_KEY=tu-secret-key-super-segura
@@ -38,6 +38,11 @@ services:
       - DB_PASSWORD=tu_password_local
       - DB_HOST=db
       - DB_PORT=5432
+      - EMAIL_HOST=${EMAIL_HOST}
+      - EMAIL_PORT=${EMAIL_PORT}
+      - EMAIL_USE_TLS=${EMAIL_USE_TLS}
+      - EMAIL_HOST_USER=${EMAIL_HOST_USER}
+      - EMAIL_HOST_PASSWORD=${EMAIL_HOST_PASSWORD}
     depends_on:
       - db
 

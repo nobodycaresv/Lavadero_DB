@@ -1,0 +1,331 @@
+{% extends "core/panel/base_panel.html" %}
+{% block titulo %}Proveedores{% endblock %}
+{% block encabezado %}Proveedores{% endblock %}
+
+{% block estilos %}
+<style>
+    .modal-backdrop-panel {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.72);
+        backdrop-filter: blur(2px);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+        z-index: 1000;
+    }
+    .modal-backdrop-panel.abierto {
+        display: flex;
+    }
+    .modal-tarjeta {
+        width: 100%;
+        max-width: 420px;
+        margin: 0;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
+    }
+    .modal-tarjeta p {
+        margin: 0.5rem 0 1.25rem;
+        color: #cbd5e1;
+        line-height: 1.45;
+    }
+    .modal-acciones {
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.6rem;
+    }
+    .error-campo {
+        margin-top: 0.5rem;
+        padding: 0.6rem 0.85rem;
+        border-radius: 6px;
+        background: rgba(220, 38, 38, 0.16);
+        border: 1px solid rgba(248, 113, 113, 0.45);
+        color: #fca5a5;
+        font-size: 0.9rem;
+    }
+</style>
+{% endblock %}
+
+{% block contenido %}
+<div class="tarjeta">
+    <h2 class="subtitulo" id="form-titulo">Nuevo proveedor</h2>
+    <form id="form" class="form-group" novalidate>
+        <input type="hidden" id="id">
+        <input type="text" id="nombre" placeholder="Nombre del proveedor" maxlength="50" required>
+        <input type="text" id="cuit" inputmode="numeric" placeholder="CUIT (11 números, ej. 20123456789)" maxlength="11">
+        <input type="tel" id="telefono" placeholder="Teléfono (ej. 3874123456)" maxlength="20" required>
+        <input type="email" id="email" placeholder="Correo electrónico" maxlength="100" required>
+        <button type="submit" id="btn-guardar">Guardar</button>
+        <button type="button" id="btn-cancelar" style="display:none;">Cancelar</button>
+    </form>
+    <div id="error-form" class="error-campo" style="display:none;" role="alert"></div>
+
+    <div class="form-group" style="margin-top: 0.75rem;">
+        <input type="search" id="buscar" placeholder="Buscar por nombre, CUIT, teléfono o correo...">
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Nombre</th>
+                <th>CUIT</th>
+                <th>Teléfono</th>
+                <th>Email</th>
+                <th>Compras</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody id="tabla"></tbody>
+    </table>
+</div>
+
+<!-- Tarjeta de confirmación para eliminar -->
+<div id="modal-eliminar" class="modal-backdrop-panel" role="dialog" aria-modal="true" aria-labelledby="modal-eliminar-titulo">
+    <div class="tarjeta modal-tarjeta">
+        <h2 class="subtitulo" id="modal-eliminar-titulo">Eliminar proveedor</h2>
+        <p id="modal-eliminar-texto">¿Seguro que querés eliminar este proveedor?</p>
+        <div class="modal-acciones">
+            <button type="button" class="btn-edit" id="btn-modal-cancelar">Cancelar</button>
+            <button type="button" class="btn-delete" id="btn-modal-confirmar">Eliminar</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const API = '/api/proveedores';
+    const $ = id => document.getElementById(id);
+    const esc = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+    let lista = [];
+    let idAEliminar = null;
+
+    function soloDigitos(valor) {
+        return String(valor ?? '').replace(/\D/g, '');
+    }
+
+    function formatearCuitConGuiones(valor) {
+        const digitos = soloDigitos(valor);
+        if (!digitos) return '—';
+        if (digitos.length === 11) {
+            return `${digitos.slice(0, 2)}-${digitos.slice(2, 10)}-${digitos.slice(10)}`;
+        }
+        return esc(valor);
+    }
+
+    function mostrarErrorForm(msg) {
+        const box = $('error-form');
+        if (!msg) {
+            box.textContent = '';
+            box.style.display = 'none';
+            return;
+        }
+        box.textContent = msg;
+        box.style.display = 'block';
+    }
+
+    function resetForm() {
+        $('form').reset();
+        $('id').value = '';
+        $('form-titulo').textContent = 'Nuevo proveedor';
+        $('btn-guardar').textContent = 'Guardar';
+        $('btn-cancelar').style.display = 'none';
+        mostrarErrorForm('');
+    }
+
+    function validarDatos({ nombre, cuit, telefono, email }) {
+        const nombreLimpio = nombre.replace(/\s+/g, ' ').trim();
+        if (!nombreLimpio) {
+            return 'Ingresá el nombre del proveedor.';
+        }
+        if (/^\d+$/.test(nombreLimpio) || !/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/.test(nombreLimpio)) {
+            return 'El nombre no puede ser solo números ni carecer de letras.';
+        }
+        if (!/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9 .,&'/-]+$/.test(nombreLimpio)) {
+            return 'El nombre contiene caracteres no permitidos.';
+        }
+
+        const cuitDigits = soloDigitos(cuit);
+        if (cuitDigits && cuitDigits.length !== 11) {
+            return 'El CUIT debe tener exactamente 11 números (ej. 20123456789).';
+        }
+
+        if (!telefono) {
+            return 'Ingresá un teléfono de contacto.';
+        }
+        if (!/^[0-9+\-\s()]+$/.test(telefono)) {
+            return 'El teléfono solo puede contener números y símbolos (+, -, espacios).';
+        }
+        const telDigits = soloDigitos(telefono);
+        if (telDigits.length < 7 || telDigits.length > 15) {
+            return 'El teléfono debe tener entre 7 y 15 dígitos.';
+        }
+
+        if (!email || email.startsWith('@') || !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email)) {
+            return 'Ingresá un correo electrónico válido (ej. ventas@proveedor.com).';
+        }
+
+        return null;
+    }
+
+    function abrirModalEliminar(id) {
+        const p = lista.find(x => x.id_proveedor === id);
+        if (!p) return;
+        idAEliminar = id;
+        $('modal-eliminar-texto').innerHTML = `¿Eliminar al proveedor <strong>${esc(p.nombre)}</strong>? Esta acción no se puede deshacer.`;
+        $('modal-eliminar').classList.add('abierto');
+        $('btn-modal-cancelar').focus();
+    }
+
+    function cerrarModalEliminar() {
+        idAEliminar = null;
+        $('modal-eliminar').classList.remove('abierto');
+    }
+
+    function renderTabla(items) {
+        if (!items.length) {
+            $('tabla').innerHTML = '<tr><td colspan="7">No hay proveedores registrados.</td></tr>';
+            return;
+        }
+        $('tabla').innerHTML = items.map(p => `
+            <tr>
+                <td>${p.id_proveedor}</td>
+                <td>${esc(p.nombre)}</td>
+                <td>${formatearCuitConGuiones(p.cuit)}</td>
+                <td>${esc(p.telefono)}</td>
+                <td>${esc(p.email)}</td>
+                <td>${p.compras_count ?? 0}</td>
+                <td class="actions">
+                    <button type="button" class="btn-edit" onclick="editar(${p.id_proveedor})">Editar</button>
+                    <button type="button" class="btn-delete" onclick="abrirModalEliminar(${p.id_proveedor})">Eliminar</button>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    async function cargar() {
+        const resp = await api(API);
+        lista = Array.isArray(resp) ? resp : (resp?.results || []);
+        filtrar();
+    }
+
+    function filtrar() {
+        const q = $('buscar').value.trim().toLowerCase();
+        if (!q) {
+            renderTabla(lista);
+            return;
+        }
+        renderTabla(lista.filter(p =>
+            [p.nombre, p.cuit, soloDigitos(p.cuit), p.telefono, p.email]
+                .some(v => String(v || '').toLowerCase().includes(q))
+        ));
+    }
+
+    function editar(id) {
+        const p = lista.find(x => x.id_proveedor === id);
+        if (!p) return;
+        mostrarErrorForm('');
+        $('id').value = p.id_proveedor;
+        $('nombre').value = p.nombre || '';
+        $('cuit').value = soloDigitos(p.cuit);
+        $('telefono').value = p.telefono || '';
+        $('email').value = p.email || '';
+        $('form-titulo').textContent = `Editando: ${p.nombre}`;
+        $('btn-guardar').textContent = 'Actualizar';
+        $('btn-cancelar').style.display = '';
+        $('nombre').focus();
+    }
+
+    async function confirmarEliminacion() {
+        if (!idAEliminar) return;
+        const id = idAEliminar;
+        cerrarModalEliminar();
+
+        const resp = await fetch(`${API}/${id}`, {
+            method: 'DELETE',
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || ''
+            }
+        });
+
+        if (resp.ok) {
+            if ($('id').value === String(id)) resetForm();
+            avisar('Proveedor eliminado');
+            cargar();
+            return;
+        }
+
+        const err = await resp.json().catch(() => ({}));
+        avisar(err.detail || 'No se pudo eliminar el proveedor.', 'error');
+    }
+
+    // Solo números en CUIT (máx. 11) y limpieza suave en teléfono
+    $('cuit').addEventListener('input', () => {
+        $('cuit').value = soloDigitos($('cuit').value).slice(0, 11);
+        mostrarErrorForm('');
+    });
+    $('telefono').addEventListener('input', () => {
+        $('telefono').value = $('telefono').value.replace(/[^0-9+\-\s()]/g, '');
+        mostrarErrorForm('');
+    });
+    $('nombre').addEventListener('input', () => mostrarErrorForm(''));
+    $('email').addEventListener('input', () => mostrarErrorForm(''));
+
+    $('form').addEventListener('submit', async e => {
+        e.preventDefault();
+        mostrarErrorForm('');
+
+        const id = $('id').value;
+        const cuitDigits = soloDigitos($('cuit').value);
+        const datos = {
+            nombre: $('nombre').value.trim(),
+            cuit: cuitDigits ? cuitDigits : null,
+            telefono: $('telefono').value.trim(),
+            email: $('email').value.trim()
+        };
+
+        const errorLocal = validarDatos({ ...datos, cuit: cuitDigits });
+        if (errorLocal) {
+            mostrarErrorForm(errorLocal);
+            return;
+        }
+
+        const resp = await fetch(id ? `${API}/${id}` : API, {
+            method: id ? 'PUT' : 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || ''
+            },
+            body: JSON.stringify(datos)
+        });
+
+        if (resp.ok) {
+            resetForm();
+            avisar(id ? 'Proveedor actualizado' : 'Proveedor guardado');
+            cargar();
+            return;
+        }
+
+        const errData = await resp.json().catch(() => ({}));
+        const msgBackend = errData.detail || Object.values(errData).flat().join(' ') || 'Revisá los datos ingresados.';
+        mostrarErrorForm(msgBackend);
+    });
+
+    $('btn-cancelar').addEventListener('click', resetForm);
+    $('buscar').addEventListener('input', filtrar);
+    $('btn-modal-cancelar').addEventListener('click', cerrarModalEliminar);
+    $('btn-modal-confirmar').addEventListener('click', confirmarEliminacion);
+    $('modal-eliminar').addEventListener('click', e => {
+        if (e.target === $('modal-eliminar')) cerrarModalEliminar();
+    });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && $('modal-eliminar').classList.contains('abierto')) {
+            cerrarModalEliminar();
+        }
+    });
+
+    cargar();
+</script>
+{% endblock %}
