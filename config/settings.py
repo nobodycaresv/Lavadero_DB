@@ -103,9 +103,19 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAdminUser"],
 }
 
+# IMPORTANTE: URL base del backend para armar el enlace de validación de 5 minutos en Gmail.
+SITE_BASE_URL = os.environ.get("SITE_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
+
+# IMPORTANTE: Número de WhatsApp del lavadero en formato internacional solo dígitos (ej: 549387XXXXXXX).
+WHATSAPP_LAVADERO_NUMERO = "".join(
+    ch for ch in str(os.environ.get("WHATSAPP_LAVADERO_NUMERO", "")) if ch.isdigit()
+)
+
+# IMPORTANTE: Configuración SMTP para envío real por Gmail (requiere "Contraseña de aplicación").
 EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.gmail.com")
 EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
 EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "True").lower() == "true"
+EMAIL_USE_SSL = os.environ.get("EMAIL_USE_SSL", "False").lower() == "true"
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", EMAIL_HOST_USER or "no-reply@rosarioesteticavehicular.com")

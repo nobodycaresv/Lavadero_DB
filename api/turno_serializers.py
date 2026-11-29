@@ -4,11 +4,11 @@ from operaciones.models import Turno
 
 
 class TurnoSerializer(serializers.ModelSerializer):
-    cliente_nombre = serializers.CharField(source="cliente.nombre", read_only=True)
-    cliente_apellido = serializers.CharField(source="cliente.apellido", read_only=True)
-    cliente_telefono = serializers.CharField(source="cliente.telefono", read_only=True)
-    cliente_email = serializers.CharField(source="cliente.email", read_only=True)
-    vehiculo_patente = serializers.CharField(source="vehiculo.patente", read_only=True)
+    cliente_nombre = serializers.SerializerMethodField()
+    cliente_apellido = serializers.SerializerMethodField()
+    cliente_telefono = serializers.SerializerMethodField()
+    cliente_email = serializers.SerializerMethodField()
+    vehiculo_patente = serializers.SerializerMethodField()
     vehiculo_descripcion = serializers.SerializerMethodField()
     servicio_nombre = serializers.CharField(source="servicio.nombre_servicio", read_only=True)
     estado_nombre = serializers.CharField(source="estado.nombre", read_only=True)
@@ -31,17 +31,39 @@ class TurnoSerializer(serializers.ModelSerializer):
             "estado_nombre",
             "fecha",
             "hora",
+            "email_validado",
         ]
         read_only_fields = ["id_turno"]
 
+    def get_cliente_nombre(self, obj: Turno) -> str:
+        return obj.cliente.nombre if obj.cliente else obj.solicitante_nombre
+
+    def get_cliente_apellido(self, obj: Turno) -> str:
+        return obj.cliente.apellido if obj.cliente else obj.solicitante_apellido
+
+    def get_cliente_telefono(self, obj: Turno) -> str:
+        return obj.cliente.telefono if obj.cliente else obj.solicitante_telefono
+
+    def get_cliente_email(self, obj: Turno) -> str:
+        return obj.cliente.email if obj.cliente else obj.solicitante_email
+
+    def get_vehiculo_patente(self, obj: Turno) -> str:
+        return obj.vehiculo.patente if obj.vehiculo else obj.solicitante_patente
+
     def get_vehiculo_descripcion(self, obj: Turno) -> str:
-        marca = (obj.vehiculo.marca or "").strip()
-        modelo = (obj.vehiculo.modelo or "").strip()
-        if modelo.lower() in ("", "sin especificar", "none"):
-            base = marca
+        if obj.vehiculo:
+            marca = (obj.vehiculo.marca or "").strip()
+            modelo = (obj.vehiculo.modelo or "").strip()
+            patente = obj.vehiculo.patente
         else:
-            base = f"{marca} {modelo}".strip()
-        return f"{base} ({obj.vehiculo.patente})".strip()
+            marca = (obj.solicitante_marca or "").strip()
+            modelo = ""
+            patente = obj.solicitante_patente
+
+        base = marca if modelo.lower() in ("", "sin especificar", "none") else f"{marca} {modelo}".strip()
+        if base and patente:
+            return f"{base} ({patente})".strip()
+        return (base or patente).strip()
 
 
 class CrearTurnoSerializer(serializers.Serializer):

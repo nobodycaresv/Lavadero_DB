@@ -50,53 +50,192 @@
         padding: 0;
     }
     .estado-confirmado {
-        color: #0c7437;
+        color: #16a34a;
     }
     .estado-pendiente {
-        color: #a18617;
+        color: #eab308;
     }
     .estado-cancelado {
-        color: #5e6263;
+        color: #6b7280;
     }
-    
+
+    /* IMPORTANTE: Botón azul de confirmación para turnos pendientes en el Bloque 1 */
     table .actions button.btn-confirmar-azul {
-    background: linear-gradient(135deg, #1c4381, #1d4ed8) !important;
-    border-color: #2563eb !important;
-    color: #ffffff !important;
+        background: linear-gradient(135deg, #1c4381, #1d4ed8) !important;
+        border-color: #2563eb !important;
+        color: #ffffff !important;
     }
-    
+
     table .actions button.btn-confirmar-azul:hover {
         background: linear-gradient(135deg, #2563eb, #1e40af) !important;
         border-color: #1d4ed8 !important;
     }
-    
-    #texto-whatsapp {
-        font-family: inherit;
-        font-size: 0.92rem;
-        line-height: 1.5;
-        background: rgba(255, 255, 255, 0.03);
-        padding: 10px 12px;
+
+    /* Separación visual entre el Bloque 1 (pendientes) y el Bloque 2 (historial) */
+    .bloque-turnos + .bloque-turnos {
+        margin-top: 20px;
+    }
+    .subtitulo-bloque {
+        margin: 0 0 12px 0;
+        font-size: 1rem;
+        font-weight: 600;
+    }
+    .subtitulo-pendientes {
+        margin-top: 18px;
+        margin-bottom: 10px;
+        font-size: 0.98rem;
+        font-weight: 600;
+    }
+    .filtros-historial-grid {
+        display: grid;
+        grid-template-columns: 2fr 1fr 1fr auto;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 14px;
+    }
+    @media (max-width: 820px) {
+        .filtros-historial-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+    .btn-limpiar-filtro {
+        padding: 8px 12px;
         border-radius: 6px;
-        color: #e5e7eb;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: rgba(255, 255, 255, 0.06);
+        color: inherit;
+        cursor: pointer;
+    }
+    .btn-limpiar-filtro:hover {
+        background: rgba(255, 255, 255, 0.12);
+    }
+    .fila-vacia-tabla {
+        text-align: center;
+        opacity: 0.75;
+        padding: 16px 8px;
     }
 
-    .btn-whatsapp-verde {
-        display: inline-block;
-        margin-top: 4px;
-        padding: 7px 14px;
-        border-radius: 6px;
-        background-color: #16a34a;
+    /* IMPORTANTE: Tarjeta modal centrada que reemplaza los carteles confirm() del navegador */
+    .modal-confirm-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: none;
+        place-items: center;
+        padding: 16px;
+        background: rgba(0, 0, 0, 0.72);
+        backdrop-filter: blur(2px);
+    }
+    .modal-confirm-overlay.abierto {
+        display: grid;
+    }
+   
+   /* IMPORTANTE: box-shadow: none !important quita el resplandor rojo heredado del panel */
+    .modal-confirm-tarjeta {
+        width: 100%;
+        max-width: 430px;
+        background: #141417;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 12px;
+        padding: 20px;
+        box-shadow: none !important;
+        filter: none !important;
+        color: #f3f4f6;
+    }
+    .modal-confirm-titulo {
+        margin: 0 0 8px 0;
+        font-size: 1.08rem;
+        font-weight: 700;
+    }
+    .modal-confirm-mensaje {
+        margin: 0 0 18px 0;
+        font-size: 0.94rem;
+        line-height: 1.45;
+        color: #d1d5db;
+    }
+    .modal-confirm-acciones {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+    }
+    .modal-btn-secundario {
+        padding: 8px 14px;
+        border-radius: 7px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        background: rgba(255, 255, 255, 0.06);
+        color: #f3f4f6;
+        font-weight: 600;
+        cursor: pointer;
+        box-shadow: none !important;
+    }
+    .modal-btn-secundario:hover,
+    .modal-btn-secundario:focus {
+        background: rgba(255, 255, 255, 0.12);
+        box-shadow: none !important;
+    }
+    .modal-btn-primario {
+        padding: 8px 14px;
+        border-radius: 7px;
+        border: 1px solid transparent;
         color: #ffffff;
         font-weight: 600;
-        text-decoration: none;
+        cursor: pointer;
+        box-shadow: none !important;
     }
-    .btn-whatsapp-verde:hover {
-        background-color: #15803d;
+    .modal-btn-primario.azul {
+        background: #2563eb;
+        border-color: #2563eb;
+        box-shadow: none !important;
+    }
+    .modal-btn-primario.azul:hover,
+    .modal-btn-primario.azul:focus {
+        background: #1d4ed8;
+        border-color: #1d4ed8;
+        box-shadow: none !important;
+    }
+    .modal-btn-primario.rojo {
+        background: #dc2626;
+        border-color: #dc2626;
+        box-shadow: none !important;
+    }
+    .modal-btn-primario.rojo:hover,
+    .modal-btn-primario.rojo:focus {
+        background: #b91c1c;
+        border-color: #b91c1c;
+        box-shadow: none !important;
     }
 
+    /* IMPORTANTE: Quita el resplandor rojo heredado en Confirmar validación y Limpiar */
+    table .actions button.btn-confirmar-azul,
+    table .actions button.btn-confirmar-azul:hover,
+    table .actions button.btn-confirmar-azul:focus,
+    table .actions button.btn-confirmar-azul:active {
+        box-shadow: none !important;
+        filter: none !important;
+    }
+
+    table .actions button.btn-confirmar-azul::before,
+    table .actions button.btn-confirmar-azul::after,
+    .btn-limpiar-filtro::before,
+    .btn-limpiar-filtro::after {
+        display: none !important;
+        content: none !important;
+    }
+
+    .btn-limpiar-filtro,
+    .btn-limpiar-filtro:hover,
+    .btn-limpiar-filtro:focus,
+    .btn-limpiar-filtro:active {
+        box-shadow: none !important;
+        filter: none !important;
+    }
+    
 </style>
 
-<div class="tarjeta">
+<!-- BLOQUE 1: Formulario de carga + Turnos en estado Pendiente -->
+<div class="tarjeta bloque-turnos">
+    <h3 class="subtitulo-bloque">Nuevo turno y pendientes de validación</h3>
+
     <form id="form" class="turno-form-grid" novalidate>
         <div class="turno-fila-superior">
             <input type="text" id="nombre" placeholder="Nombre *" maxlength="40" required>
@@ -129,10 +268,38 @@
     <div id="error-turno" class="error-validacion-turno" style="display: none;"></div>
     <p id="info-agenda" style="margin-top: 8px; opacity: 0.85;"></p>
 
-    <div id="caja-whatsapp" style="display: none; margin: 14px 0; padding: 12px; border: 1px solid #444; border-radius: 6px;">
-        <strong>Validación por WhatsApp (estado inicial: Pendiente)</strong>
-        <pre id="texto-whatsapp" style="white-space: pre-wrap; margin: 8px 0;"></pre>
-        <a id="link-whatsapp" class="btn-whatsapp-verde" href="#" target="_blank" rel="noopener">Abrir WhatsApp para validar</a>
+    <!-- IMPORTANTE: En este bloque solo se listan turnos en estado 'pendiente' -->
+    <h4 class="subtitulo-pendientes">Turnos pendientes</h4>
+    <table>
+        <thead>
+            <tr>
+                <th>Fecha</th>
+                <th>Horario</th>
+                <th>Cliente</th>
+                <th>Vehículo</th>
+                <th>Servicio</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody id="tabla-pendientes"></tbody>
+    </table>
+</div>
+
+<!-- BLOQUE 2: Turnos Confirmados y Cancelados con filtros -->
+<div class="tarjeta bloque-turnos">
+    <h3 class="subtitulo-bloque">Turnos confirmados y cancelados</h3>
+
+    <!-- IMPORTANTE: Filtros del segundo bloque por texto (cliente/vehículo/patente/servicio), fecha y estado -->
+    <div class="filtros-historial-grid">
+        <input type="text" id="filtro-texto" placeholder="Buscar por cliente, patente, vehículo o servicio...">
+        <input type="date" id="filtro-fecha" aria-label="Filtrar por fecha">
+        <select id="filtro-estado" aria-label="Filtrar por estado">
+            <option value="todos">Todos (Confirmados y Cancelados)</option>
+            <option value="confirmado">Solo Confirmados</option>
+            <option value="cancelado">Solo Cancelados</option>
+        </select>
+        <button type="button" id="btn-limpiar-filtros" class="btn-limpiar-filtro">Limpiar</button>
     </div>
 
     <table>
@@ -147,8 +314,20 @@
                 <th>Acciones</th>
             </tr>
         </thead>
-        <tbody id="tabla"></tbody>
+        <tbody id="tabla-historial"></tbody>
     </table>
+</div>
+
+<!-- IMPORTANTE: Tarjeta modal centrada para confirmar acciones sin usar confirm() del navegador -->
+<div id="modal-confirmacion" class="modal-confirm-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-confirm-titulo">
+    <div class="modal-confirm-tarjeta">
+        <h3 id="modal-confirm-titulo" class="modal-confirm-titulo">Confirmar acción</h3>
+        <p id="modal-confirm-mensaje" class="modal-confirm-mensaje"></p>
+        <div class="modal-confirm-acciones">
+            <button type="button" id="modal-btn-cancelar" class="modal-btn-secundario">Volver</button>
+            <button type="button" id="modal-btn-aceptar" class="modal-btn-primario azul">Confirmar</button>
+        </div>
+    </div>
 </div>
 {% endblock %}
 
@@ -160,12 +339,60 @@
     let lista = [];
     let fechaMin = '';
     let fechaMax = '';
+    let resolverModal = null;
 
     const RE_LETRAS_ESPACIOS = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*$/;
     const RE_MARCA = /^[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ]+(?: [A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ]+)*$/;
     const RE_TELEFONO = /^\+?[0-9]{6,15}$/;
     const RE_PATENTE = /^[A-Z0-9]{6,8}$/;
     const RE_EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+
+    // IMPORTANTE: Reemplaza window.confirm() por una tarjeta centrada con Promise
+    function pedirConfirmacionModal({
+        titulo = 'Confirmar acción',
+        mensaje = '¿Deseás continuar?',
+        textoConfirmar = 'Confirmar',
+        textoCancelar = 'Cancelar',
+        variante = 'azul'
+    }) {
+        return new Promise(resolve => {
+            resolverModal = resolve;
+            $('modal-confirm-titulo').textContent = titulo;
+            $('modal-confirm-mensaje').textContent = mensaje;
+
+            const btnAceptar = $('modal-btn-aceptar');
+            const btnCancelar = $('modal-btn-cancelar');
+            btnAceptar.textContent = textoConfirmar;
+            btnCancelar.textContent = textoCancelar;
+            btnAceptar.className = `modal-btn-primario ${variante === 'rojo' ? 'rojo' : 'azul'}`;
+
+            $('modal-confirmacion').classList.add('abierto');
+            btnAceptar.focus();
+        });
+    }
+
+    function cerrarModalConfirmacion(resultado) {
+        const overlay = $('modal-confirmacion');
+        overlay.classList.remove('abierto');
+        if (typeof resolverModal === 'function') {
+            const fn = resolverModal;
+            resolverModal = null;
+            fn(resultado);
+        }
+    }
+
+    $('modal-btn-aceptar').addEventListener('click', () => cerrarModalConfirmacion(true));
+    $('modal-btn-cancelar').addEventListener('click', () => cerrarModalConfirmacion(false));
+    $('modal-confirmacion').addEventListener('click', e => {
+        if (e.target === $('modal-confirmacion')) {
+            cerrarModalConfirmacion(false);
+        }
+    });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && $('modal-confirmacion').classList.contains('abierto')) {
+            cerrarModalConfirmacion(false);
+        }
+    });
 
     function mostrarErrorTurno(msg) {
         const box = $('error-turno');
@@ -199,6 +426,79 @@
         if (lower.includes('confirm')) return 'estado-texto estado-confirmado';
         if (lower.includes('cancel')) return 'estado-texto estado-cancelado';
         return 'estado-texto estado-pendiente';
+    }
+
+    function normalizarEstado(turno) {
+        return ((turno.estado_nombre || turno.estado || '') + '').trim().toLowerCase();
+    }
+
+    function renderFilaTurno(turno) {
+        const estadoTexto = turno.estado_nombre || turno.estado || '';
+        const estadoLower = normalizarEstado(turno);
+        const esPendiente = estadoLower === 'pendiente';
+        const esCancelado = estadoLower === 'cancelado';
+        const vehiculoLimpio = limpiarTextoVehiculo(turno.vehiculo_descripcion || turno.vehiculo);
+        const clienteTexto = `${turno.cliente_nombre || ''} ${turno.cliente_apellido || ''}`.trim();
+        const telTexto = turno.cliente_telefono ? ` (${turno.cliente_telefono})` : '';
+
+        return `
+            <tr class="${esCancelado ? 'row-inactive' : ''}">
+                <td>${turno.fecha}</td>
+                <td>${formatearBloque(turno.hora)}</td>
+                <td>${clienteTexto}${telTexto}</td>
+                <td>${vehiculoLimpio}</td>
+                <td>${turno.servicio_nombre || turno.servicio}</td>
+                <td><span class="${claseEstado(estadoTexto)}">${estadoTexto}</span></td>
+                <td class="actions">
+                    ${esPendiente ? `<button type="button" class="btn-confirmar-azul" style="background-color: #2563eb !important; border-color: #2563eb !important; color: #ffffff !important;" onclick="confirmarValidacion(${turno.id_turno})">Confirmar validación</button>` : ''}
+                    ${!esCancelado ? `<button type="button" class="btn-delete" onclick="cancelarTurno(${turno.id_turno})">Cancelar</button>` : ''}
+                </td>
+            </tr>`;
+    }
+
+    function renderPendientes() {
+        const pendientes = lista.filter(t => normalizarEstado(t) === 'pendiente');
+        const tbody = $('tabla-pendientes');
+        if (!pendientes.length) {
+            tbody.innerHTML = `<tr><td colspan="7" class="fila-vacia-tabla">No hay turnos pendientes.</td></tr>`;
+            return;
+        }
+        tbody.innerHTML = pendientes.map(renderFilaTurno).join('');
+    }
+
+    function renderHistorial() {
+        const textoFiltro = ($('filtro-texto').value || '').trim().toLowerCase();
+        const fechaFiltro = ($('filtro-fecha').value || '').trim();
+        const estadoFiltro = ($('filtro-estado').value || 'todos').trim().toLowerCase();
+
+        // IMPORTANTE: Excluimos 'pendiente' porque esos van en el Bloque 1
+        let historial = lista.filter(t => normalizarEstado(t) !== 'pendiente');
+
+        if (estadoFiltro === 'confirmado') {
+            historial = historial.filter(t => normalizarEstado(t).includes('confirm'));
+        } else if (estadoFiltro === 'cancelado') {
+            historial = historial.filter(t => normalizarEstado(t).includes('cancel'));
+        }
+
+        if (fechaFiltro) {
+            historial = historial.filter(t => (t.fecha || '') === fechaFiltro);
+        }
+
+        if (textoFiltro) {
+            historial = historial.filter(t => {
+                const cliente = `${t.cliente_nombre || ''} ${t.cliente_apellido || ''} ${t.cliente_telefono || ''}`.toLowerCase();
+                const vehiculo = limpiarTextoVehiculo(t.vehiculo_descripcion || t.vehiculo || '').toLowerCase();
+                const servicio = (t.servicio_nombre || t.servicio || '').toString().toLowerCase();
+                return cliente.includes(textoFiltro) || vehiculo.includes(textoFiltro) || servicio.includes(textoFiltro);
+            });
+        }
+
+        const tbody = $('tabla-historial');
+        if (!historial.length) {
+            tbody.innerHTML = `<tr><td colspan="7" class="fila-vacia-tabla">No hay turnos confirmados o cancelados que coincidan con el filtro.</td></tr>`;
+            return;
+        }
+        tbody.innerHTML = historial.map(renderFilaTurno).join('');
     }
 
     function validarCamposClienteYVehiculo() {
@@ -270,6 +570,16 @@
         e.target.value = e.target.value.replace(/\s+/g, '');
     });
 
+    $('filtro-texto').addEventListener('input', renderHistorial);
+    $('filtro-fecha').addEventListener('change', renderHistorial);
+    $('filtro-estado').addEventListener('change', renderHistorial);
+    $('btn-limpiar-filtros').addEventListener('click', () => {
+        $('filtro-texto').value = '';
+        $('filtro-fecha').value = '';
+        $('filtro-estado').value = 'todos';
+        renderHistorial();
+    });
+
     async function cargarServicios() {
         const servicios = (await api(API_SERVICIOS) || []).filter(s => s.activo !== false);
         const sel = $('servicio_id');
@@ -317,31 +627,20 @@
 
     async function cargar() {
         lista = (await api(API) || []);
-        $('tabla').innerHTML = lista.map(t => {
-            const estadoTexto = t.estado_nombre || t.estado || '';
-            const estadoLower = estadoTexto.toLowerCase();
-            const esPendiente = estadoLower === 'pendiente';
-            const esCancelado = estadoLower === 'cancelado';
-            const vehiculoLimpio = limpiarTextoVehiculo(t.vehiculo_descripcion || t.vehiculo);
-
-            return `
-                <tr class="${esCancelado ? 'row-inactive' : ''}">
-                    <td>${t.fecha}</td>
-                    <td>${formatearBloque(t.hora)}</td>
-                    <td>${t.cliente_nombre || ''} ${t.cliente_apellido || ''} (${t.cliente_telefono || ''})</td>
-                    <td>${vehiculoLimpio}</td>
-                    <td>${t.servicio_nombre || t.servicio}</td>
-                    <td><span class="${claseEstado(estadoTexto)}">${estadoTexto}</span></td>
-                    <td class="actions">
-                        ${esPendiente ? `<button class="btn-confirmar-azul" style="background-color: #2563eb !important; border-color: #2563eb !important; color: #ffffff !important;" onclick="confirmarValidacion(${t.id_turno})">Confirmar validación</button>` : ''}
-                        ${!esCancelado ? `<button class="btn-delete" onclick="cancelarTurno(${t.id_turno})">Cancelar</button>` : ''}
-                    </td>
-                </tr>`;
-        }).join('');
+        renderPendientes();
+        renderHistorial();
     }
 
     async function confirmarValidacion(id) {
-        if (!confirm('¿El usuario aceptó la validación por WhatsApp para pasar el turno a Confirmado?')) return;
+        const ok = await pedirConfirmacionModal({
+            titulo: 'Confirmar validación de turno',
+            mensaje: '¿El usuario aceptó la validación por WhatsApp para pasar el turno a Confirmado?',
+            textoConfirmar: 'Confirmar turno',
+            textoCancelar: 'Volver',
+            variante: 'azul'
+        });
+        if (!ok) return;
+
         const res = await api(`${API}/${id}/confirmar-validacion`, 'POST', { aceptado: true });
         if (res) {
             avisar('Turno confirmado tras validación');
@@ -351,7 +650,15 @@
     }
 
     async function cancelarTurno(id) {
-        if (!confirm('¿Cancelar este turno? No se borra de la base de datos.')) return;
+        const ok = await pedirConfirmacionModal({
+            titulo: 'Cancelar turno',
+            mensaje: '¿Cancelar este turno? No se borra de la base de datos.',
+            textoConfirmar: 'Sí, cancelar',
+            textoCancelar: 'Volver',
+            variante: 'rojo'
+        });
+        if (!ok) return;
+
         const res = await api(`${API}/${id}/cancelar`, 'PATCH', {});
         if (res) {
             avisar('Turno cancelado');
@@ -392,17 +699,6 @@
             e.target.reset();
             mostrarErrorTurno('');
             avisar('Turno creado en estado Pendiente');
-
-            if (res.validacion_whatsapp) {
-                $('caja-whatsapp').style.display = 'block';
-                $('texto-whatsapp').textContent = limpiarTextoVehiculo(res.validacion_whatsapp.mensaje || '');
-                if (res.validacion_whatsapp.whatsapp_url) {
-                    $('link-whatsapp').href = res.validacion_whatsapp.whatsapp_url;
-                    $('link-whatsapp').style.display = 'inline-block';
-                } else {
-                    $('link-whatsapp').style.display = 'none';
-                }
-            }
 
             await cargarServicios();
             await cargar();

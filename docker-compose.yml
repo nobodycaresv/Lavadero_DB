@@ -7,8 +7,6 @@
 #   - web -> aplicación Django
 # ============================================================
 
-version: '3.8'
-
 services:
   db:
     image: postgres:15-alpine
@@ -29,6 +27,8 @@ services:
       - .:/app
     ports:
       - "8000:8000"
+    env_file:
+      - .env
     environment:
       - DEBUG=1
       - SECRET_KEY=tu-secret-key-super-segura

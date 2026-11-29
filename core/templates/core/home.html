@@ -143,18 +143,34 @@
         <div class="contacto-formulario">
           <form id="form-contacto" novalidate aria-label="Formulario de reserva de turnos">
 
-            <div class="campo-grupo">
-              <label for="nombre">Nombre completo *</label>
-              <input
-                type="text"
-                id="nombre"
-                name="nombre"
-                placeholder="Tu nombre y apellido"
-                maxlength="80"
-                autocomplete="name"
-                aria-required="true"
-              />
-              <span class="error-msg" id="error-nombre" role="alert"></span>
+            <div class="fila-dos-columnas">
+              <div class="campo-grupo">
+                <label for="nombre">Nombre *</label>
+                <input
+                  type="text"
+                  id="nombre"
+                  name="nombre"
+                  placeholder="Tu nombre"
+                  maxlength="40"
+                  autocomplete="given-name"
+                  aria-required="true"
+                />
+                <span class="error-msg" id="error-nombre" role="alert"></span>
+              </div>
+
+              <div class="campo-grupo">
+                <label for="apellido">Apellido *</label>
+                <input
+                  type="text"
+                  id="apellido"
+                  name="apellido"
+                  placeholder="Tu apellido"
+                  maxlength="40"
+                  autocomplete="family-name"
+                  aria-required="true"
+                />
+                <span class="error-msg" id="error-apellido" role="alert"></span>
+              </div>
             </div>
 
             <div class="fila-dos-columnas">
@@ -284,11 +300,31 @@
               <span class="error-msg" id="error-acepto" role="alert"></span>
             </div>
 
+            <div class="aviso-validacion-gmail" id="aviso-gmail" role="note">
+              Al solicitar el turno se enviará un correo a <strong>Gmail</strong> para validar tu dirección. Tenés <strong>5 minutos</strong> para confirmarlo antes de que expire.
+            </div>
+
             <div id="resumen-errores" class="caja-errores oculto" role="alert"></div>
 
-            <button type="submit" class="btn-rojo" id="btn-enviar" disabled>
-              Solicitar turno
-            </button>
+            <div class="fila-envio-turno">
+              <button type="submit" class="btn-rojo" id="btn-enviar" disabled>
+                Solicitar turno
+              </button>
+
+              <div id="estado-espera-gmail" class="estado-espera-gmail oculto" aria-live="polite">
+                <span class="contador-gmail" id="contador-gmail" title="Tiempo restante para validar el correo">05:00</span>
+                <button type="button" id="btn-reenviar-gmail" class="btn-reenviar-mini">
+                  ¿No te llegó? Reenviar
+                </button>
+              </div>
+            </div>
+
+            <div id="estado-expirado-gmail" class="alerta-expirado oculto" role="alert">
+              <span>El tiempo de 5 minutos para validar tu correo expiró y la solicitud se canceló.</span>
+              <button type="button" id="btn-reintentar-turno" class="btn-reenviar-mini">
+                Volver a solicitar
+              </button>
+            </div>
 
           </form>
 
