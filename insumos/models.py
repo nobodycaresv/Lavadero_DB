@@ -47,9 +47,11 @@ class DetalleCompra(models.Model):
     def __str__(self):
         return f"Detalle compra #{self.id_detalle_compra}"
 
+
 class Proveedor(models.Model):
     id_proveedor = models.AutoField(primary_key=True)
     nombre = models.CharField(max_length=50)
+    cuit = models.CharField(max_length=13, blank=True, null=True, unique=True)
     telefono = models.CharField(max_length=20)
     email = models.EmailField(max_length=100)
 

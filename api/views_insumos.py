@@ -1,4 +1,5 @@
-from rest_framework import mixins, viewsets
+from django.db.models.deletion import ProtectedError
+from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
@@ -10,7 +11,23 @@ from .serializers_insumos import (
     InsumoSerializer,
     MovimientoStockSerializer,
     ProveedorOpcionSerializer,
+    ProveedorSerializer,
 )
+
+
+class ProveedorViewSet(viewsets.ModelViewSet):
+    queryset = Proveedor.objects.all().order_by("nombre")
+    serializer_class = ProveedorSerializer
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        try:
+            return super().destroy(request, *args, **kwargs)
+        except ProtectedError:
+            return Response(
+                {"detail": "No se puede eliminar el proveedor porque tiene compras registradas."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
 
 class InsumoViewSet(viewsets.ModelViewSet):
