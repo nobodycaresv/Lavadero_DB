@@ -6,6 +6,7 @@ from django.db.models import F
 from django.utils import timezone
 from rest_framework import serializers
 
+from .validadores import validar_fecha_hora_actual
 from insumos.models import Compra, DetalleCompra, Insumo, MovimientoStock, Proveedor
 
 
@@ -103,7 +104,7 @@ class DetalleCompraSerializer(serializers.ModelSerializer):
         read_only_fields = ["id_detalle_compra"]
         extra_kwargs = {
             "cantidad": {"min_value": Decimal("0.01")},
-            "precio_unitario": {"min_value": 0},
+            "precio_unitario": {"min_value": Decimal("0.01")},
         }
 
     def validate_insumo(self, insumo):
@@ -121,6 +122,10 @@ class CompraSerializer(serializers.ModelSerializer):
         model = Compra
         fields = ["id_compra", "proveedor", "proveedor_nombre", "fecha", "total", "detalles"]
         read_only_fields = ["id_compra", "total"]
+
+    def validate_fecha(self, value):
+        previo = self.instance.fecha if self.instance else None
+        return validar_fecha_hora_actual(value, previo)
 
     def validate_detalles(self, detalles):
         if not detalles:

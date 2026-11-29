@@ -3,6 +3,8 @@ from rest_framework import serializers
 from catalogos.models import Empleado, Estado, MedioPago, Servicio
 from finanzas.models import Pago
 
+from .validadores import validar_fecha_hora_actual
+
 
 class EstadoSerializer(serializers.ModelSerializer):
     class Meta:
@@ -35,6 +37,10 @@ class PagoSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             "monto": {"min_value": 0},
         }
+
+    def validate_fecha_hora(self, value):
+        previo = self.instance.fecha_hora if self.instance else None
+        return validar_fecha_hora_actual(value, previo)
 
 
 class ServicioSerializer(serializers.ModelSerializer):

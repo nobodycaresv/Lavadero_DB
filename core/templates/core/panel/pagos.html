@@ -26,7 +26,7 @@
         </select>
 
         <input type="number" id="monto" placeholder="Monto ($)" step="0.01" min="0.01" required>
-        <input type="datetime-local" id="fecha_hora" required>
+        <input type="datetime-local" id="fecha_hora" data-limite="hoy-ahora" required>
         <input type="text" id="concepto" placeholder="Concepto (opcional)" maxlength="100">
 
         <label style="display: inline-flex; align-items: center; gap: 0.4rem;">
@@ -187,17 +187,18 @@
         const p = lista.find(x => (x.id_pago ?? x.id) === id);
         if (!p) return;
         const nuevoEstado = !Boolean(p.activo);
-        const msg = nuevoEstado
-            ? '¿Volver a activar este pago?'
-            : '¿Desactivar este pago del listado?';
-        if (confirm(msg) && await api(`${API_PAGOS}/${id}`, 'PATCH', { activo: nuevoEstado })) {
+        const ok = nuevoEstado
+            ? await confirmarAccion('Activar pago', '¿Querés volver a activar este registro de pago?', 'Activar', 'activar')
+            : await confirmarAccion('Desactivar pago', '¿Querés desactivar este pago del listado?', 'Desactivar', 'eliminar');
+        if (ok && await api(`${API_PAGOS}/${id}`, 'PATCH', { activo: nuevoEstado })) {
             avisar('Estado del pago actualizado');
             cargar();
         }
     }
 
     async function eliminarPago(id) {
-        if (confirm('¿Eliminar este registro de pago?') && await api(`${API_PAGOS}/${id}`, 'DELETE')) {
+        const ok = await confirmarAccion('Eliminar pago', '¿Seguro que querés eliminar este registro de pago?', 'Eliminar', 'eliminar');
+        if (ok && await api(`${API_PAGOS}/${id}`, 'DELETE')) {
             avisar('Pago eliminado');
             cargar();
         }

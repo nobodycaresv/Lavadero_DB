@@ -179,7 +179,8 @@ $('hora_inicio').addEventListener('focus', aplicarMinHora);
     }
 
     async function eliminarOrden(id) {
-        if (confirm('¿Eliminar esta orden de trabajo?') && await api(`${API_ORDENES}/${id}`, 'DELETE')) {
+        const ok = await confirmarAccion('Eliminar orden de trabajo', '¿Seguro que querés eliminar esta orden de trabajo y sus servicios asociados?', 'Eliminar', 'eliminar');
+        if (ok && await api(`${API_ORDENES}/${id}`, 'DELETE')) {
             avisar('Orden eliminada');
             limpiarOrden();
             cargarTodo();
@@ -262,7 +263,8 @@ if (datos.hora_inicio < horaActualHHMM() && datos.hora_inicio !== horaOriginal) 
     }
 
     async function eliminarDetalle(id) {
-        if (confirm('¿Quitar este servicio de la orden?') && await api(`${API_DETALLES}/${id}`, 'DELETE')) {
+        const ok = await confirmarAccion('Quitar servicio', '¿Querés quitar este servicio de la orden de trabajo?', 'Quitar', 'eliminar');
+        if (ok && await api(`${API_DETALLES}/${id}`, 'DELETE')) {
             avisar('Servicio quitado de la orden');
             limpiarDetalle();
             cargarTodo();

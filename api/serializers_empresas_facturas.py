@@ -1,4 +1,5 @@
 import re
+from django.utils import timezone
 from rest_framework import serializers
 from clientes.models import Cliente, Convenio, Empresa
 from finanzas.models import Factura
@@ -114,6 +115,13 @@ class FacturaSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Ya existe una factura con ese número.")
         return valor
 
+    def validate_fecha_emision(self, value):
+        if self.instance and self.instance.fecha_emision == value:
+            return value
+        if value != timezone.localdate():
+            raise serializers.ValidationError("La fecha de emisión debe ser la de hoy.")
+        return value
+
     def validate_total(self, value):
         if value is None or value <= 0:
             raise serializers.ValidationError("El total de la factura debe ser mayor a 0.")
@@ -126,6 +134,9 @@ class FacturaSerializer(serializers.ModelSerializer):
         if convenio and not convenio.activo:
             if not self.instance or self.instance.convenio_id != convenio.id_convenio:
                 raise serializers.ValidationError({"convenio": "El convenio seleccionado está inactivo."})
+
+        if convenio and not convenio.empresa.activo:
+            raise serializers.ValidationError({"convenio": "La empresa asociada al convenio está inactiva."})
 
         if orden:
             qs = Factura.objects.filter(orden=orden)

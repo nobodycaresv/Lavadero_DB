@@ -12,7 +12,7 @@
         <select id="empleado" required>
             <option value="">Empleado responsable...</option>
         </select>
-        <input type="datetime-local" id="fecha_hora_ingreso" required>
+        <input type="datetime-local" id="fecha_hora_ingreso" data-limite="desde-hoy" required>
         <input type="text" id="estado_pintura" placeholder="Estado de pintura (Ej. Bueno)" maxlength="100" required>
         <input type="text" id="estado_vidrios" placeholder="Estado de vidrios (Ej. Sin rayones)" maxlength="100" required>
         <input type="text" id="estado_opticas" placeholder="Estado de ópticas (Ej. Opacas)" maxlength="100" required>
@@ -144,15 +144,18 @@
         if (f.confirmada && f.tiene_orden) {
             return avisar('No se puede desconfirmar: ya tiene una orden de trabajo.');
         }
-        const msg = f.confirmada ? '¿Marcar esta ficha como pendiente?' : '¿Confirmar esta ficha técnica?';
-        if (confirm(msg) && await api(`${API}/${id}`, 'PATCH', { confirmada: !f.confirmada })) {
+        const ok = f.confirmada
+            ? await confirmarAccion('Marcar como pendiente', '¿Querés volver esta ficha técnica a estado pendiente?', 'Marcar pendiente', 'eliminar')
+            : await confirmarAccion('Confirmar ficha técnica', '¿Confirmar esta ficha técnica para habilitar la orden de trabajo?', 'Confirmar', 'activar');
+        if (ok && await api(`${API}/${id}`, 'PATCH', { confirmada: !f.confirmada })) {
             avisar(f.confirmada ? 'Ficha marcada como pendiente' : 'Ficha confirmada');
             cargar();
         }
     }
 
     async function eliminar(id) {
-        if (confirm('¿Eliminar esta ficha técnica?') && await api(`${API}/${id}`, 'DELETE')) {
+        const ok = await confirmarAccion('Eliminar ficha técnica', '¿Seguro que querés eliminar esta ficha técnica? Esta acción no se puede deshacer.', 'Eliminar', 'eliminar');
+        if (ok && await api(`${API}/${id}`, 'DELETE')) {
             avisar('Ficha eliminada');
             limpiar();
             cargar();

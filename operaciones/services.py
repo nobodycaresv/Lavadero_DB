@@ -105,8 +105,20 @@ def validar_datos_contacto(nombre: str, apellido: str, telefono: str, email: str
     }
 
 
+def es_bloque_pasado(fecha: date, hora: time) -> bool:
+    """Devuelve True si la fecha/hora ya pasó respecto al momento local actual."""
+    hoy = timezone.localdate()
+    if fecha < hoy:
+        return True
+    if fecha > hoy:
+        return False
+    ahora_local = timezone.localtime().time()
+    hora_normalizada = time(hora.hour, hora.minute)
+    return hora_normalizada < time(ahora_local.hour, ahora_local.minute)
+
+
 def validar_fecha_y_bloque(fecha: date, hora: time) -> None:
-    """Valida ventana de 1 mes desde hoy y bloques de 2 horas entre 09:00 y 19:00."""
+    """Valida ventana de 1 mes desde hoy, horarios pasados del día y bloques de 2 horas entre 09:00 y 19:00."""
     hoy = timezone.localdate()
     fecha_maxima = sumar_un_mes_calendario(hoy)
 
@@ -124,6 +136,9 @@ def validar_fecha_y_bloque(fecha: date, hora: time) -> None:
         raise ValidationError(
             f"Horario inválido. Los turnos son en bloques de 2 horas de 09:00 a 19:00 (inicios permitidos: {bloques_texto})."
         )
+
+    if fecha == hoy and es_bloque_pasado(fecha, hora_normalizada):
+        raise ValidationError("No se puede reservar un bloque horario que ya pasó el día de hoy.")
 
 
 def construir_mensaje_whatsapp(turno: Turno) -> dict:

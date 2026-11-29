@@ -7,7 +7,21 @@
     <title>{% block titulo %}Panel{% endblock %} - Rosario Estética Vehicular</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{% static 'core/css/panel.css' %}">
+    <link rel="stylesheet" href="{% static 'core/css/panel.css' %}?v=4">
+    <style>
+        html, body { color-scheme: dark; }
+        input:autofill, input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus,
+        input:-internal-autofill-selected, input:-internal-autofill-previewed,
+        select:autofill, select:-webkit-autofill, textarea:autofill, textarea:-webkit-autofill {
+            background-color: #0c0c10 !important;
+            color: #f5f5f7 !important;
+            -webkit-box-shadow: 0 0 0 1000px #0c0c10 inset !important;
+            box-shadow: 0 0 0 1000px #0c0c10 inset !important;
+            -webkit-text-fill-color: #f5f5f7 !important;
+            caret-color: #f5f5f7 !important;
+            transition: background-color 500000s ease-in-out 0s !important;
+        }
+    </style>
     {% block estilos %}{% endblock %}
 </head>
 <body>
@@ -51,7 +65,13 @@
         {% block contenido %}{% endblock %}
     </main>
 
-    <script src="{% static 'core/js/panel.js' %}"></script>
+    <script src="{% static 'core/js/panel.js' %}?v=4"></script>
+    <script>
+        document.querySelectorAll('form').forEach(f => f.setAttribute('autocomplete', 'off'));
+        document.querySelectorAll('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"])').forEach(inp => {
+            inp.setAttribute('autocomplete', 'off');
+        });
+    </script>
     {% block scripts %}{% endblock %}
 </body>
 </html>

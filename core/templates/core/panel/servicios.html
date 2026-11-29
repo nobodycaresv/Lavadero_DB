@@ -51,10 +51,13 @@
 
     async function cambiarActivo(id) {
         const s = lista.find(x => x.id_servicio === id);
-        const msg = s.activo
-            ? '¿Quitar este servicio del listado? No se borra de la base de datos.'
-            : '¿Volver a activar este servicio?';
-        if (confirm(msg) && await api(`${API}/${id}`, 'PATCH', { activo: !s.activo })) cargar();
+        const ok = s.activo
+            ? await confirmarAccion('Quitar servicio', `¿Querés quitar "${s.nombre_servicio}" del listado? No se borra de la base de datos.`, 'Quitar', 'eliminar')
+            : await confirmarAccion('Activar servicio', `¿Querés volver a activar "${s.nombre_servicio}"?`, 'Activar', 'activar');
+        if (ok && await api(`${API}/${id}`, 'PATCH', { activo: !s.activo })) {
+            avisar(s.activo ? 'Servicio quitado del listado' : 'Servicio reactivado');
+            cargar();
+        }
     }
 
     $('form').addEventListener('submit', async e => {

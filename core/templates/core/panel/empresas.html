@@ -142,10 +142,10 @@
 
     async function cambiarActivoEmpresa(id) {
         const e = empresas.find(x => x.id_empresa === id);
-        const msg = e.activo
-            ? '¿Dar de baja esta empresa? No se borra de la base de datos.'
-            : '¿Volver a activar esta empresa?';
-        if (confirm(msg) && await api(`${API_EMP}/${id}`, 'PATCH', { activo: !e.activo })) {
+        const ok = e.activo
+            ? await confirmarAccion('Dar de baja empresa', `¿Querés dar de baja a ${e.nombre_empresa}? No se borra de la base de datos.`, 'Dar de baja', 'eliminar')
+            : await confirmarAccion('Activar empresa', `¿Querés volver a activar a ${e.nombre_empresa}?`, 'Activar', 'activar');
+        if (ok && await api(`${API_EMP}/${id}`, 'PATCH', { activo: !e.activo })) {
             avisar(e.activo ? 'Empresa dada de baja' : 'Empresa reactivada');
             cargarTodo();
         }
@@ -197,10 +197,10 @@
 
     async function cambiarActivoConvenio(id) {
         const c = convenios.find(x => x.id_convenio === id);
-        const msg = c.activo
-            ? '¿Dar de baja este convenio? No se borra de la base de datos.'
-            : '¿Volver a activar este convenio?';
-        if (confirm(msg) && await api(`${API_CONV}/${id}`, 'PATCH', { activo: !c.activo })) {
+        const ok = c.activo
+            ? await confirmarAccion('Dar de baja convenio', '¿Querés dar de baja este convenio? No se borra de la base de datos.', 'Dar de baja', 'eliminar')
+            : await confirmarAccion('Activar convenio', '¿Querés volver a activar este convenio?', 'Activar', 'activar');
+        if (ok && await api(`${API_CONV}/${id}`, 'PATCH', { activo: !c.activo })) {
             avisar(c.activo ? 'Convenio dado de baja' : 'Convenio reactivado');
             cargarTodo();
         }

@@ -44,7 +44,8 @@
     }
 
     async function eliminar(id) {
-        if (confirm('¿Eliminar este medio de pago?') && await api(`${API}/${id}`, 'DELETE')) {
+        const ok = await confirmarAccion('Eliminar medio de pago', '¿Seguro que querés eliminar este medio de pago?', 'Eliminar', 'eliminar');
+        if (ok && await api(`${API}/${id}`, 'DELETE')) {
             avisar('Medio de pago eliminado');
             cargar();
         }

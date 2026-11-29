@@ -97,7 +97,7 @@ class DetalleServicioSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id_detalle", "servicio_nombre", "empleado_nombre"]
         extra_kwargs = {
-            "precio": {"min_value": Decimal("0.00")},
+            "precio": {"min_value": Decimal("0.01")},
             "hora_fin": {"required": False, "allow_null": True},
         }
 
@@ -170,12 +170,17 @@ class OrdenTrabajoSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("El estado seleccionado debe corresponder al tipo 'orden'.")
         return value
 
-    def validate_hora_inicio(self, value):
-        ahora = timezone.localtime().time().replace(second=0, microsecond=0)
-        if value < ahora:
-            if self.instance and self.instance.hora_inicio == value:
-                return value
-            raise serializers.ValidationError(
-                "La hora de inicio no puede ser anterior a la hora actual."
+    def validate(self, attrs):
+        ficha = attrs.get("ficha_tecnica") or (self.instance.ficha_tecnica if self.instance else None)
+        hora_inicio = attrs.get("hora_inicio") or (self.instance.hora_inicio if self.instance else None)
+        if ficha and hora_inicio:
+            ingreso_dt = (
+                timezone.localtime(ficha.fecha_hora_ingreso)
+                if timezone.is_aware(ficha.fecha_hora_ingreso)
+                else ficha.fecha_hora_ingreso
             )
-        return value
+            if ingreso_dt.date() == timezone.localdate() and hora_inicio < ingreso_dt.time().replace(second=0, microsecond=0):
+                raise serializers.ValidationError(
+                    {"hora_inicio": "La hora de inicio no puede ser anterior al ingreso de la ficha técnica."}
+                )
+        return attrs

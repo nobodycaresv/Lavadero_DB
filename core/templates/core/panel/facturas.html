@@ -12,7 +12,7 @@
             <option value="">Particular (sin convenio)</option>
         </select>
         <input type="text" id="f-numero" placeholder="N° Factura (Ej. FC-0001-00000123)" maxlength="30" required>
-        <input type="date" id="f-fecha" required>
+        <input type="date" id="f-fecha" data-limite="solo-hoy" required>
         <input type="number" id="f-total" placeholder="Total ($)" step="0.01" min="0.01" required>
         <button type="submit">Emitir factura</button>
         <button type="button" id="f-cancelar" style="display:none; background:#666;" onclick="cancelarFactura()">Cancelar</button>

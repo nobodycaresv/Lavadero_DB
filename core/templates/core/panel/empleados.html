@@ -57,10 +57,13 @@
 
     async function cambiarActivo(id) {
         const e = lista.find(x => x.id_empleado === id);
-        const msg = e.activo
-            ? '¿Quitar este empleado del listado? No se borra de la base de datos.'
-            : '¿Volver a activar este empleado?';
-        if (confirm(msg) && await api(`${API}/${id}`, 'PATCH', { activo: !e.activo })) cargar();
+        const ok = e.activo
+            ? await confirmarAccion('Quitar empleado', `¿Querés quitar a ${e.nombre} ${e.apellido} del listado? No se borra de la base de datos.`, 'Quitar', 'eliminar')
+            : await confirmarAccion('Activar empleado', `¿Querés volver a activar a ${e.nombre} ${e.apellido}?`, 'Activar', 'activar');
+        if (ok && await api(`${API}/${id}`, 'PATCH', { activo: !e.activo })) {
+            avisar(e.activo ? 'Empleado quitado del listado' : 'Empleado reactivado');
+            cargar();
+        }
     }
 
     $('form').addEventListener('submit', async e => {

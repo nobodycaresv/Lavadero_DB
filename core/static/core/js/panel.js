@@ -25,6 +25,25 @@ function avisar(texto, tipo = 'ok') {
 // Llama a la API. Devuelve el JSON, true (sin contenido) o null si hubo error.
 // Uso: const lista = await api('/api/empleados');
 //      await api('/api/empleados', 'POST', { nombre: 'Ana' });
+// Convierte la respuesta de error de la API en un texto legible
+async function mensajeError(res) {
+    const texto = await res.text();
+    try {
+        const d = JSON.parse(texto);
+        if (d.detail) return d.detail;
+        const partes = [];
+        const juntar = (clave, v) => {
+            if (Array.isArray(v)) partes.push((clave && clave !== 'detalle' && clave !== 'non_field_errors' ? clave.replace(/_/g, ' ') + ': ' : '') + v.join(' '));
+            else if (typeof v === 'object' && v) Object.entries(v).forEach(([k, x]) => juntar(k, x));
+            else partes.push(String(v));
+        };
+        Object.entries(d).forEach(([k, v]) => juntar(k, v));
+        return partes.join(' · ') || 'Datos inválidos.';
+    } catch (e) {
+        return res.status >= 500 ? 'Error interno del servidor.' : texto.slice(0, 200);
+    }
+}
+
 async function api(url, metodo = 'GET', datos = null) {
     try {
         const res = await fetch(url, {
@@ -33,7 +52,7 @@ async function api(url, metodo = 'GET', datos = null) {
             body: datos ? JSON.stringify(datos) : null
         });
         if (!res.ok) {
-            avisar('Error del servidor: ' + await res.text(), 'error');
+            avisar(await mensajeError(res), 'error');
             return null;
         }
         return res.status === 204 ? true : await res.json();
@@ -60,4 +79,62 @@ document.querySelectorAll('[data-contar]').forEach(el => {
 // Marca en el menú el link de la página actual.
 document.querySelectorAll('aside a').forEach(a => {
     if (a.pathname === location.pathname) a.classList.add('activo');
+});
+
+// Cartel modal personalizado con la paleta del panel (reemplaza confirm() nativo)
+function confirmarAccion(titulo, mensaje, textoAceptar = 'Confirmar', tipo = 'eliminar') {
+    const esActivar = tipo === 'activar';
+    const esInfo = tipo === 'info';
+
+    const escapar = txt => String(txt ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const claseCaja = esActivar ? 'activar' : (esInfo ? 'info' : '');
+    const claseBtn = esActivar ? 'btn-activate' : (esInfo ? 'btn-info-modal' : 'btn-delete');
+
+    return new Promise(resolver => {
+        const fondo = document.createElement('div');
+        fondo.className = 'confirmar-fondo';
+        fondo.innerHTML = `
+            <div class="confirmar-caja ${claseCaja}" role="dialog" aria-modal="true" aria-labelledby="confirmar-titulo">
+                <h3 id="confirmar-titulo">${escapar(titulo)}</h3>
+                <p>${escapar(mensaje)}</p>
+                <div class="confirmar-botones">
+                    <button type="button" class="btn-edit" data-respuesta="no">Cancelar</button>
+                    <button type="button" class="${claseBtn}" data-respuesta="si">${escapar(textoAceptar)}</button>
+                </div>
+            </div>`;
+
+        const cerrar = respuesta => {
+            document.removeEventListener('keydown', alPresionarTecla);
+            fondo.remove();
+            resolver(respuesta);
+        };
+        const alPresionarTecla = evento => {
+            if (evento.key === 'Escape') cerrar(false);
+        };
+
+        fondo.addEventListener('click', evento => {
+            if (evento.target === fondo) return cerrar(false);
+            if (evento.target.dataset.respuesta) cerrar(evento.target.dataset.respuesta === 'si');
+        });
+        document.addEventListener('keydown', alPresionarTecla);
+        document.body.appendChild(fondo);
+        const btnSi = fondo.querySelector('[data-respuesta="si"]');
+        if (btnSi) btnSi.focus();
+    });
+}
+
+// Límites de fecha en los campos: data-limite="desde-hoy" | "hoy-ahora" | "solo-hoy"
+document.querySelectorAll('[data-limite]').forEach(el => {
+    const d = new Date(), p = n => String(n).padStart(2, '0');
+    const hoy = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+    const ahora = `${hoy}T${p(d.getHours())}:${p(d.getMinutes())}`;
+    const conHora = el.type === 'datetime-local', modo = el.dataset.limite;
+    if (modo === 'desde-hoy') el.min = conHora ? hoy + 'T00:00' : hoy;
+    if (modo === 'hoy-ahora') { el.min = hoy + 'T00:00'; el.max = ahora; }
+    if (modo === 'solo-hoy') { el.min = hoy; el.max = hoy; }
 });

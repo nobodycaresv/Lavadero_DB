@@ -15,6 +15,7 @@ from operaciones.services import (
     confirmar_turno_desde_validacion,
     construir_mensaje_whatsapp,
     crear_turno,
+    es_bloque_pasado,
     sumar_un_mes_calendario,
 )
 from django.utils import timezone
@@ -158,13 +159,15 @@ class TurnoViewSet(
             inicio_str = hora_inicio.strftime("%H:%M")
             fin_str = hora_fin.strftime("%H:%M")
             ocupado = inicio_str in horas_ocupadas
+            bloque_pasado = es_bloque_pasado(fecha_consultada, hora_inicio)
             bloques.append(
                 {
                     "inicio": inicio_str,
                     "fin": fin_str,
                     "etiqueta": f"{inicio_str} - {fin_str}",
                     "ocupado": ocupado,
-                    "disponible": (not ocupado) and (not fuera_de_rango),
+                    "pasado": bloque_pasado,
+                    "disponible": (not ocupado) and (not fuera_de_rango) and (not bloque_pasado),
                 }
             )
 
