@@ -66,6 +66,13 @@ class FacturaViewSet(
                 {"detail": "Ni la empresa del convenio ni el cliente tienen un email registrado."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        if not settings.EMAIL_HOST_USER or not settings.EMAIL_HOST_PASSWORD:
+            return Response(
+             {
+                 "detail": "Falta configurar EMAIL_HOST_USER y EMAIL_HOST_PASSWORD en el archivo .env para enviar correos reales."
+             },
+                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
 
         asunto = f"Factura {factura.numero_factura} - Rosario Estética Vehicular"
         cuerpo = (
@@ -78,7 +85,7 @@ class FacturaViewSet(
             f"- Total: ${factura.total}\n\n"
             f"Muchas gracias por confiar en Rosario Estética Vehicular."
         )
-        remitente = getattr(settings, "DEFAULT_FROM_EMAIL", "no-reply@rosarioesteticavehicular.com")
+        remitente = settings.DEFAULT_FROM_EMAIL
         try:
             send_mail(asunto, cuerpo, remitente, [destino], fail_silently=False)
         except Exception as exc:
