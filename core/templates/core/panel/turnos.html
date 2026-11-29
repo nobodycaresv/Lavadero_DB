@@ -4,6 +4,8 @@
 
 {% block contenido %}
 <style>
+    .turno-fila-cliente { display: grid; grid-template-columns: 1.5fr 1fr; gap: 10px; align-items: center; }
+    @media (max-width: 768px) { .turno-fila-cliente { grid-template-columns: 1fr; } }
     .turno-form-grid {
         display: flex;
         flex-direction: column;
@@ -237,6 +239,12 @@
     <h3 class="subtitulo-bloque">Nuevo turno y pendientes de validación</h3>
 
     <form id="form" class="turno-form-grid" novalidate>
+        <div class="turno-fila-cliente">
+            <select id="cliente_registrado">
+                <option value="">Seleccionar cliente registrado (o cargar datos manuales)...</option>
+            </select>
+            <select id="vehiculo_registrado" style="display: none;">
+                <option value="">Seleccionar vehículo del cliente...</option>
         <div class="turno-fila-superior">
             <input type="text" id="nombre" placeholder="Nombre *" maxlength="40" required>
             <input type="text" id="apellido" placeholder="Apellido *" maxlength="40" required>
@@ -580,6 +588,82 @@
         renderHistorial();
     });
 
+    const API_CLIENTES = '/api/clientes?activo=true';
+    let clientesRegistrados = [];
+
+    async function cargarClientesRegistrados() {
+        clientesRegistrados = (await api(API_CLIENTES) || []).filter(c => c.activo !== false);
+        const sel = $('cliente_registrado');
+        sel.innerHTML = `<option value="">Seleccionar cliente registrado (o cargar datos manuales)...</option>` +
+            clientesRegistrados.map(c => {
+                const vehs = (c.vehiculos || []).filter(v => v.activo !== false);
+                const infoVeh = vehs.length ? ` · ${vehs.map(v => v.patente).join(', ')}` : '';
+                return `<option value="${c.id_cliente}">${c.apellido}, ${c.nombre} (${c.telefono || 'sin tel'})${infoVeh}</option>`;
+            }).join('');
+    }
+
+    function aplicarVehiculoSeleccionado(vehiculo) {
+        if (!vehiculo) {
+            $('patente').value = '';
+            $('marca').value = '';
+            return;
+        }
+        $('patente').value = (vehiculo.patente || '').toUpperCase();
+        $('marca').value = (vehiculo.marca || '').trim();
+    }
+
+    $('cliente_registrado').addEventListener('change', e => {
+        mostrarErrorTurno('');
+        const idCliente = e.target.value;
+        const selVeh = $('vehiculo_registrado');
+
+        if (!idCliente) {
+            $('nombre').value = '';
+            $('apellido').value = '';
+            $('email').value = '';
+            $('telefono').value = '';
+            $('patente').value = '';
+            $('marca').value = '';
+            selVeh.style.display = 'none';
+            selVeh.innerHTML = `<option value="">Seleccionar vehículo del cliente...</option>`;
+            return;
+        }
+
+        const cli = clientesRegistrados.find(c => String(c.id_cliente) === String(idCliente));
+        if (!cli) return;
+
+        $('nombre').value = (cli.nombre || '').trim();
+        $('apellido').value = (cli.apellido || '').trim();
+        $('email').value = (cli.email || '').trim();
+        $('telefono').value = (cli.telefono || '').replace(/\s+/g, '');
+
+        const vehiculosActivos = (cli.vehiculos || []).filter(v => v.activo !== false);
+        if (vehiculosActivos.length > 0) {
+            selVeh.innerHTML = vehiculosActivos.map(v =>
+                `<option value="${v.id_vehiculo}">${v.patente} — ${v.marca}${v.modelo && v.modelo.toLowerCase() !== 'sin especificar' ? ' ' + v.modelo : ''}</option>`
+            ).join('') + `<option value="__nuevo__">+ Otro vehículo...</option>`;
+            selVeh.style.display = 'block';
+            aplicarVehiculoSeleccionado(vehiculosActivos[0]);
+        } else {
+            selVeh.style.display = 'none';
+            selVeh.innerHTML = `<option value="">Seleccionar vehículo del cliente...</option>`;
+            $('patente').value = '';
+            $('marca').value = '';
+        }
+    });
+
+    $('vehiculo_registrado').addEventListener('change', e => {
+        const idCliente = $('cliente_registrado').value;
+        const idVeh = e.target.value;
+        if (idVeh === '__nuevo__' || !idVeh) {
+            aplicarVehiculoSeleccionado(null);
+            return;
+        }
+        const cli = clientesRegistrados.find(c => String(c.id_cliente) === String(idCliente));
+        const veh = (cli?.vehiculos || []).find(v => String(v.id_vehiculo) === String(idVeh));
+        aplicarVehiculoSeleccionado(veh);
+    });
+
     async function cargarServicios() {
         const servicios = (await api(API_SERVICIOS) || []).filter(s => s.activo !== false);
         const sel = $('servicio_id');
@@ -697,10 +781,12 @@
         const res = await api(API, 'POST', datos);
         if (res) {
             e.target.reset();
+            $('vehiculo_registrado').style.display = 'none';
             mostrarErrorTurno('');
             avisar('Turno creado en estado Pendiente');
 
             await cargarServicios();
+            await cargarClientesRegistrados();
             await cargar();
             await cargarLimitesYDisponibilidad($('fecha').value);
         }
@@ -708,6 +794,7 @@
 
     (async function init() {
         await cargarServicios();
+        await cargarClientesRegistrados();
         await cargarLimitesYDisponibilidad();
         await cargar();
     })();
