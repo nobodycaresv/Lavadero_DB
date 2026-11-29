@@ -1,4 +1,5 @@
 {% extends "core/panel/base_panel.html" %}
+{% load static %}
 {% block titulo %}Insumos y stock{% endblock %}
 {% block encabezado %}Insumos y Stock{% endblock %}
 
@@ -11,13 +12,13 @@
         <input type="text" id="unidad" placeholder="Unidad (litros, u.)" maxlength="30" required>
         <input type="number" id="stock" placeholder="Stock inicial" step="0.01" min="0" required>
         <input type="number" id="minimo" placeholder="Stock mínimo" step="0.01" min="0" required>
-        <input type="number" id="costo" placeholder="Costo ($)" step="0.01" min="0" required>
+        <input type="hidden" id="costo" value="0">
         <button type="submit">Guardar</button>
     </form>
 
     <table>
         <thead>
-            <tr><th>Insumo</th><th>Stock</th><th>Mínimo</th><th>Costo</th><th>Estado</th><th>Acciones</th></tr>
+            <tr><th>Insumo</th><th>Stock</th><th>Mínimo</th><th>Estado</th><th>Acciones</th></tr>
         </thead>
         <tbody id="tabla"></tbody>
     </table>
@@ -59,7 +60,6 @@
                 <td>${esc(i.nombre)}</td>
                 <td>${num(i.stock_actual)} ${esc(i.unidad_medida)}</td>
                 <td>${num(i.stock_minimo)}</td>
-                <td>$${num(i.costo_unitario)}</td>
                 <td>${!i.activo ? '<span class="badge mal">Inactivo</span>'
                     : i.stock_bajo ? '<span class="badge aviso">Stock bajo</span>'
                     : '<span class="badge ok">OK</span>'}</td>
@@ -183,6 +183,11 @@
     });
 
     cargar();
+</script>
+<script src="{% static 'core/js/filtros.js' %}"></script>
+<script>
+    filtrarTabla('tabla', { placeholder: 'Buscar por nombre de insumo...', selectores: [{ columna: 3, etiqueta: 'Todos los estados', opciones: [['Stock OK', 'ok'], ['Stock bajo', 'stock bajo'], ['Inactivos', 'inactivo']] }] });
+    filtrarTabla('tabla-movimientos', { placeholder: 'Buscar por insumo o motivo...', fecha: 0, selectores: [{ columna: 2, etiqueta: 'Entradas y salidas', opciones: [['Solo entradas', 'entrada'], ['Solo salidas', 'salida']] }] });
 </script>
 {% endblock %}
 

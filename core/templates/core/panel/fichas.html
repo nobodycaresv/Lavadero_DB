@@ -1,4 +1,5 @@
 {% extends "core/panel/base_panel.html" %}
+{% load static %}
 {% block titulo %}Fichas Técnicas{% endblock %}
 {% block encabezado %}Gestión de Fichas Técnicas{% endblock %}
 
@@ -196,5 +197,9 @@ if (datos.fecha_hora_ingreso < minFechaHoy() && datos.fecha_hora_ingreso !== fec
 
     aplicarMinFecha();
     cargar();
+</script>
+<script src="{% static 'core/js/filtros.js' %}"></script>
+<script>
+    filtrarTabla('tabla', { placeholder: 'Buscar por turno, empleado o estado del vehículo...', fecha: 3, selectores: [{ columna: 5, etiqueta: 'Confirmadas y pendientes', opciones: [['Solo confirmadas', 'si'], ['Solo pendientes', 'pendiente']] }] });
 </script>
 {% endblock %}

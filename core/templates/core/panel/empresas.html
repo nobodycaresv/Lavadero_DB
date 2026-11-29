@@ -1,4 +1,5 @@
 {% extends "core/panel/base_panel.html" %}
+{% load static %}
 {% block titulo %}Empresas y Convenios{% endblock %}
 {% block encabezado %}Gestión de Empresas y Convenios{% endblock %}
 
@@ -229,5 +230,10 @@
     });
 
     cargarTodo();
+</script>
+<script src="{% static 'core/js/filtros.js' %}"></script>
+<script>
+    filtrarTabla('tabla-empresas', { placeholder: 'Buscar por razón social, CUIT, email o teléfono...', selectores: [{ activo: true }] });
+    filtrarTabla('tabla-convenios', { placeholder: 'Buscar por empresa o condiciones...', selectores: [{ columna: 1, etiqueta: 'Todos los tipos de facturación' }, { activo: true }] });
 </script>
 {% endblock %}
