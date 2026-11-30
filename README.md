@@ -1,90 +1,81 @@
-# Sistema de Gestión para Lavadero Vehicular (Backend Django)
+# Rosario Estética Vehicular — Sistema de gestión
 
-Sistema backend desarrollado en **Django** para la gestión integral de un lavadero vehicular, cubriendo todo el ciclo operativo (Reservas, Recepción, Órdenes de Trabajo, Stock y Facturación).
+Sistema web para un lavadero vehicular (Rosario de Lerma, Salta): web pública para pedir turnos y panel de gestión para el personal.
+Proyecto de Práctica Profesional II — ISDEM, Comisión 2C.
 
-## 🚀 Tecnologías utilizadas
-* **Python / Django** (Backend y ORM)
-* **PostgreSQL** (Base de datos relacional)
-* **Docker & Docker Compose** (Contenedorización y entorno reproducible)
+**Tecnologías:** Python 3 · Django 5 · Django REST Framework · PostgreSQL 15 · Docker Compose · HTML/CSS/JS.
 
----
+## Instalación
 
-## 📋 Requisitos previos
-Asegúrate de tener instalado en tu computadora:
-* [Docker](https://www.docker.com/) y Docker Compose.
-* Git.
+Requisitos: Docker (con Docker Compose) y Git.
 
----
-
-## ⚙️ Configuración y Puesta en Marcha (Entorno Local)
-
-Sigue estos pasos para clonar y poner a marchar el proyecto en cualquier máquina local:
-
-### 1. Clonar el repositorio
 ```bash
-git clone [https://github.com/nobodycaresv/Lavadero_DB.git](https://github.com/nobodycaresv/Lavadero_DB.git)
+git clone https://github.com/nobodycaresv/Lavadero_DB.git
 cd Lavadero_DB
+cp .env.example .env
+docker compose up --build
+```
 
-2. Configurar las variables de entorno
-Crea un archivo llamado .env en la raíz del proyecto basándote en la siguiente estructura local:
+En Windows (PowerShell) usar `copy .env.example .env`.
 
-Fragmento de código
-DB_NAME=lavadero_db
-DB_USER=postgres
-DB_PASSWORD=tu_password_local
-DB_HOST=db
-DB_PORT=5432
-DEBUG=1
-SECRET_KEY=tu-secret-key-super-segura
-3. Levantar los contenedores con Docker
-Ejecuta el siguiente comando para construir y encender tanto la base de datos PostgreSQL como el servidor de Django:
+El contenedor espera a la base, aplica las migraciones y arranca solo. Después, en otra terminal, crear el usuario del personal:
 
-Bash
-docker compose up -d --build
-4. Aplicar migraciones y crear superusuario
-Una vez que los contenedores estén corriendo, inicializa las tablas en la base de datos local y crea tu usuario administrador:
-
-Bash
-docker compose exec web python manage.py migrate
+```bash
 docker compose exec web python manage.py createsuperuser
-🌐 Acceso al Sistema
-Una vez completados los pasos anteriores, podrás acceder a:
-
-Panel de Administración: http://localhost:8000/admin
-
-🔄 Flujo de Negocio Esperado
-Reserva: Registro inicial de turnos y vehículos.
-
-Recepción: Confección de fichas técnicas con el estado del vehículo.
-
-Órdenes de Trabajo: Apertura y asignación del servicio.
-
-Ejecución y Stock: Control de tiempos, empleados y descuento de insumos.
-
-Caja y Facturación: Cierre de cobros y emisión de pagos.
-
-## Estructura del proyecto
-
-```
-.
-├── Dockerfile
-├── docker-compose.yml
-├── requirements.txt
-├── entrypoint.sh
-├── .env.example
-├── manage.py
-├── config/          # configuración global del proyecto (settings, urls)
-│   ├── settings.py
-│   ├── urls.py
-│   └── ...
-├── core/            # app de ejemplo (vista de inicio, reemplazar/ampliar)
-│   ├── views.py
-│   ├── models.py
-│   └── templates/core/home.html
-└── api/             # app de ejemplo para la API REST
-    ├── views.py
-    └── urls.py
 ```
 
----
-Prof. Lic. Adrián Aguirre | ISDEM | Taller de Programación
+### Variables del `.env`
+
+| Variable | Uso |
+|---|---|
+| `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | Conexión a PostgreSQL |
+| `DEBUG`, `SECRET_KEY` | Configuración de Django |
+| `SITE_BASE_URL` | URL base para el enlace de validación del correo |
+| `WHATSAPP_LAVADERO_NUMERO` | Número del lavadero (solo dígitos, formato internacional) |
+| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_SSL`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | Correo por Gmail (contraseña de aplicación). Si `EMAIL_HOST_USER` queda vacío, los mails salen por la consola de Docker |
+
+El `.env` no se sube a GitHub.
+
+## Datos iniciales
+
+Antes de usar el sistema, cargar desde el panel:
+- **Estados**: tipo `turno` → `pendiente`, `confirmado`, `cancelado`; tipo `orden` → `en curso`, `finalizado`; tipo `pago` → `pagado`.
+- **Medios de pago**, **servicios**, **empleados**.
+
+## Uso
+
+| Dirección | Qué es |
+|---|---|
+| `http://localhost:8000/` | Web pública: catálogo y pedido de turnos con validación por correo y WhatsApp |
+| `http://localhost:8000/login/` | Ingreso del personal |
+| `http://localhost:8000/panel/` | Panel de gestión |
+| `http://localhost:8000/api/` | API REST (privada para el personal; solo la reserva de turnos y la lectura de servicios son públicas) |
+
+## Flujo del negocio
+
+1. **Turno**: lo pide el cliente en la web (valida su correo en 5 minutos) o lo carga el personal en el panel.
+2. **Ficha técnica**: estado del vehículo al recibirlo; una vez confirmada no se edita.
+3. **Orden de trabajo**: se abre desde una ficha confirmada, con los servicios realizados.
+4. **Insumos**: las compras suman stock y los consumos lo descuentan, sin permitir stock negativo.
+5. **Factura y pago**: los pagos no pueden superar el saldo de la factura.
+
+Nada se borra de la base de datos: las bajas son lógicas (campo `activo`) y se ocultan del listado.
+
+## Tests
+
+```bash
+docker compose exec web python manage.py test
+```
+
+## Estructura
+
+```
+config/      configuración (settings, urls)
+core/        web pública, login y panel de gestión (templates y estáticos)
+api/         API REST (serializers, vistas y permisos)
+catalogos/   servicios, estados, medios de pago, empleados
+clientes/    clientes, vehículos, empresas y convenios
+operaciones/ turnos, fichas técnicas, órdenes de trabajo
+finanzas/    facturas y pagos
+insumos/     insumos, proveedores, compras y movimientos de stock
+```

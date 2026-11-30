@@ -1,3 +1,6 @@
+from decimal import Decimal
+
+from django.db.models import Sum
 from rest_framework import serializers
 
 from catalogos.models import Empleado, Estado, MedioPago, Servicio
@@ -41,6 +44,29 @@ class PagoSerializer(serializers.ModelSerializer):
     def validate_fecha_hora(self, value):
         previo = self.instance.fecha_hora if self.instance else None
         return validar_fecha_hora_actual(value, previo)
+
+    def validate_estado(self, value):
+        if value.tipo != "pago":
+            raise serializers.ValidationError("El estado seleccionado debe corresponder al tipo 'pago'.")
+        return value
+
+    def validate_monto(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("El monto debe ser mayor a cero.")
+        return value
+
+    def validate(self, attrs):
+        factura = attrs.get("factura") or (self.instance.factura if self.instance else None)
+        monto = attrs.get("monto", self.instance.monto if self.instance else None)
+        if factura and monto is not None:
+            otros = factura.pagos.exclude(pk=self.instance.pk if self.instance else None)
+            pagado = otros.aggregate(t=Sum("monto"))["t"] or Decimal("0")
+            saldo = factura.total - pagado
+            if monto > saldo:
+                raise serializers.ValidationError(
+                    {"monto": f"El pago supera el saldo de la factura (saldo pendiente: ${saldo})."}
+                )
+        return attrs
 
 
 class ServicioSerializer(serializers.ModelSerializer):

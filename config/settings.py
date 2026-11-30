@@ -6,8 +6,8 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-solo-desarrollo-cambiar-en-produccion-0123456789-abcdefghij")
-DEBUG = os.environ.get("DJANGO_DEBUG", "True").lower() == "true"
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or os.environ.get("SECRET_KEY") or ("dev-solo-desarrollo-cambiar-en-produccion-0123456789-abcdefghij")
+DEBUG = str(os.environ.get("DJANGO_DEBUG") or os.environ.get("DEBUG") or "True").lower() in ("1", "true", "yes")
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "*").split(",") if h.strip()]
 
 

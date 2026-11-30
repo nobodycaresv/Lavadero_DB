@@ -16,7 +16,7 @@ while ! python -c "
 import socket, os
 s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 try:
-    s.connect((os.environ.get('POSTGRES_HOST', 'db'), int(os.environ.get('POSTGRES_PORT', 5432))))
+    s.connect((os.environ.get('DB_HOST', 'db'), int(os.environ.get('DB_PORT', 5432))))
     s.close()
 except Exception:
     exit(1)
