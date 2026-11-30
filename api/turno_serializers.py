@@ -52,12 +52,12 @@ class TurnoSerializer(serializers.ModelSerializer):
 
     def get_vehiculo_descripcion(self, obj: Turno) -> str:
         if obj.vehiculo:
-            marca = (obj.vehiculo.marca or "").strip()
-            modelo = (obj.vehiculo.modelo or "").strip()
+            marca = " ".join((obj.vehiculo.marca or "").strip().split())
+            modelo = " ".join((obj.vehiculo.modelo or "").strip().split())
             patente = obj.vehiculo.patente
         else:
-            marca = (obj.solicitante_marca or "").strip()
-            modelo = ""
+            marca = " ".join((obj.solicitante_marca or "").strip().split())
+            modelo = " ".join((obj.solicitante_modelo or "").strip().split())
             patente = obj.solicitante_patente
 
         base = marca if modelo.lower() in ("", "sin especificar", "none") else f"{marca} {modelo}".strip()
@@ -72,7 +72,8 @@ class CrearTurnoSerializer(serializers.Serializer):
     telefono = serializers.CharField(max_length=20)
     email = serializers.EmailField(max_length=100)
     patente = serializers.CharField(max_length=12)
-    marca = serializers.CharField(max_length=40, required=False, allow_blank=True, default="Sin especificar")
+    marca = serializers.CharField(max_length=40)
+    modelo = serializers.CharField(max_length=40)
     servicio_id = serializers.IntegerField(min_value=1)
     fecha = serializers.DateField()
     hora = serializers.TimeField()

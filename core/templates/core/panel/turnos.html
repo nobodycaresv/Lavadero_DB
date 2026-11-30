@@ -131,8 +131,8 @@
     .modal-confirm-overlay.abierto {
         display: grid;
     }
-   
-   /* IMPORTANTE: box-shadow: none !important quita el resplandor rojo heredado del panel */
+
+    /* IMPORTANTE: box-shadow: none !important quita el resplandor rojo heredado del panel */
     .modal-confirm-tarjeta {
         width: 100%;
         max-width: 430px;
@@ -231,7 +231,6 @@
         box-shadow: none !important;
         filter: none !important;
     }
-    
 </style>
 
 <!-- BLOQUE 1: Formulario de carga + Turnos en estado Pendiente -->
@@ -245,6 +244,9 @@
             </select>
             <select id="vehiculo_registrado" style="display: none;">
                 <option value="">Seleccionar vehículo del cliente...</option>
+            </select>
+        </div>
+
         <div class="turno-fila-superior">
             <input type="text" id="nombre" placeholder="Nombre *" maxlength="40" required>
             <input type="text" id="apellido" placeholder="Apellido *" maxlength="40" required>
@@ -252,6 +254,7 @@
             <input type="tel" id="telefono" placeholder="Teléfono *" maxlength="15" inputmode="numeric" required>
             <input type="text" id="patente" placeholder="Patente *" maxlength="8" required>
             <input type="text" id="marca" placeholder="Marca *" maxlength="40" required>
+            <input type="text" id="modelo" placeholder="Modelo *" maxlength="40" required>
             <select id="servicio_id" required>
                 <option value="">Seleccionar servicio...</option>
             </select>
@@ -350,7 +353,8 @@
     let resolverModal = null;
 
     const RE_LETRAS_ESPACIOS = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*$/;
-    const RE_MARCA = /^[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ]+(?: [A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ]+)*$/;
+    const RE_MARCA = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*$/;
+    const RE_MODELO = /^[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ]+(?: [A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ]+)*$/;
     const RE_TELEFONO = /^\+?[0-9]{6,15}$/;
     const RE_PATENTE = /^[A-Z0-9]{6,8}$/;
     const RE_EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
@@ -516,6 +520,7 @@
         const telefono = $('telefono').value.trim();
         const patente = $('patente').value.trim().toUpperCase();
         const marca = $('marca').value.trim().replace(/\s+/g, ' ');
+        const modelo = $('modelo').value.trim().replace(/\s+/g, ' ');
         const servicioId = $('servicio_id').value;
         const fecha = $('fecha').value;
         const hora = $('hora').value;
@@ -536,7 +541,10 @@
             return 'Ingresá una patente válida (6 a 8 caracteres alfanuméricos, sin espacios).';
         }
         if (!marca || marca.length < 2 || !RE_MARCA.test(marca)) {
-            return 'Ingresá una marca válida (mínimo 2 caracteres, sin espacios dobles).';
+            return 'Ingresá una marca válida (solo letras y espacios simples, mínimo 2 caracteres).';
+        }
+        if (!modelo || modelo.length < 1 || !RE_MODELO.test(modelo)) {
+            return 'Ingresá un modelo válido (letras, números y espacios simples, sin espacios dobles).';
         }
         if (!servicioId) {
             return 'Seleccioná un servicio de la lista.';
@@ -557,6 +565,10 @@
     });
 
     $('marca').addEventListener('input', e => {
+        e.target.value = limpiarEspaciosMultiples(e.target.value).replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]/g, '');
+    });
+
+    $('modelo').addEventListener('input', e => {
         e.target.value = limpiarEspaciosMultiples(e.target.value).replace(/[^A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ ]/g, '');
     });
 
@@ -606,10 +618,13 @@
         if (!vehiculo) {
             $('patente').value = '';
             $('marca').value = '';
+            $('modelo').value = '';
             return;
         }
         $('patente').value = (vehiculo.patente || '').toUpperCase();
         $('marca').value = (vehiculo.marca || '').trim();
+        const mod = (vehiculo.modelo || '').trim();
+        $('modelo').value = (!mod || mod.toLowerCase() === 'sin especificar') ? '' : mod;
     }
 
     $('cliente_registrado').addEventListener('change', e => {
@@ -624,6 +639,7 @@
             $('telefono').value = '';
             $('patente').value = '';
             $('marca').value = '';
+            $('modelo').value = '';
             selVeh.style.display = 'none';
             selVeh.innerHTML = `<option value="">Seleccionar vehículo del cliente...</option>`;
             return;
@@ -649,6 +665,7 @@
             selVeh.innerHTML = `<option value="">Seleccionar vehículo del cliente...</option>`;
             $('patente').value = '';
             $('marca').value = '';
+            $('modelo').value = '';
         }
     });
 
@@ -773,6 +790,7 @@
             telefono: $('telefono').value.trim(),
             patente: $('patente').value.trim().toUpperCase(),
             marca: $('marca').value.trim().replace(/\s+/g, ' '),
+            modelo: $('modelo').value.trim().replace(/\s+/g, ' '),
             servicio_id: parseInt($('servicio_id').value, 10),
             fecha: $('fecha').value,
             hora: $('hora').value

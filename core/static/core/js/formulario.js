@@ -8,7 +8,8 @@
     const INTERVALO_CONSULTA_GMAIL_MS = 3000; // Cada 3 segundos
 
     const EXPR_NOMBRE = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*$/;
-    const EXPR_VEHICULO = /^[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ]+(?: [A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ]+)*$/;
+    const EXPR_MARCA = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*$/;
+    const EXPR_MODELO = /^[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ]+(?: [A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ]+)*$/;
     const EXPR_PATENTE = /^[A-Z0-9]{6,8}$/;
     const EXPR_TELEFONO = /^\+?[0-9]{6,15}$/;
     const EXPR_EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
@@ -142,10 +143,10 @@
                 ? `https://wa.me/${numeroDestino}?text=${encodeURIComponent(mensajeFinal)}`
                 : "#");
 
-        $("detalle-whatsapp").textContent = mensajeFinal;
-        $("btn-abrir-whatsapp").href = urlWhatsApp;
-        $("form-contacto").classList.add("oculto");
-        $("mensaje-exito").classList.remove("oculto");
+        if ($("detalle-whatsapp")) $("detalle-whatsapp").textContent = mensajeFinal;
+        if ($("btn-abrir-whatsapp")) $("btn-abrir-whatsapp").href = urlWhatsApp;
+        $("form-contacto")?.classList.add("oculto");
+        $("mensaje-exito")?.classList.remove("oculto");
     }
 
     async function verificarEstadoGmail() {
@@ -191,24 +192,47 @@
         }
     }
 
-    function alVencerTiempoGmail() {
+    let expirandoPorTiempoGmail = false;
+
+    async function alVencerTiempoGmail() {
+        if (expirandoPorTiempoGmail) return;
+        expirandoPorTiempoGmail = true;
+
         detenerContadorGmail();
         detenerConsultaGmail();
         esperandoConfirmacionGmail = false;
         confirmandoValidacionGmail = false;
+
+        const turnoId = solicitudActualCache?.turnoId;
+        const fechaISO = solicitudActualCache?.fechaISO || obtenerHoyLocalISO();
+
+        if (turnoId) {
+            try {
+                await llamarApi(`${URL_TURNOS}/${turnoId}/cancelar`, "PATCH", {
+                    motivo: "expiracion_validacion_gmail"
+                });
+            } catch (err) {
+                console.warn("No se pudo cancelar automáticamente el turno expirado:", err);
+            }
+        }
+
         if ($("btn-enviar")) {
             $("btn-enviar").textContent = "Solicitar turno";
             $("btn-enviar").disabled = true;
         }
         $("estado-espera-gmail")?.classList.add("oculto");
         $("estado-expirado-gmail")?.classList.remove("oculto");
-        notificar("El tiempo de validación por Gmail expiró");
+
+        ultimaFechaConsultada = "";
+        await consultarDisponibilidad(fechaISO, false);
+        notificar("El tiempo de 5 minutos expiró: el turno se canceló y el horario volvió a estar disponible.");
     }
 
     function iniciarEsperaGmail(datosSolicitud) {
         solicitudActualCache = datosSolicitud;
         esperandoConfirmacionGmail = true;
         confirmandoValidacionGmail = false;
+        expirandoPorTiempoGmail = false;
         segundosRestantes = DURACION_VALIDACION_SEGUNDOS;
 
         $("estado-expirado-gmail")?.classList.add("oculto");
@@ -295,42 +319,74 @@
         return { iso, textoFecha };
     }
 
+    function validarCampoTextoObligatorio({
+        valor,
+        campoId,
+        errorId,
+        etiqueta,
+        minLen,
+        maxLen,
+        regex,
+        mensajeVacio,
+        mensajeFormato,
+        mostrarMensajes,
+        listaErrores
+    }) {
+        if (!valor) {
+            listaErrores.push(`${etiqueta}: ${mensajeVacio}`);
+            if (mostrarMensajes) marcarError(campoId, errorId, mensajeVacio);
+            return;
+        }
+        if (valor.length < minLen || valor.length > maxLen || !regex.test(valor)) {
+            listaErrores.push(`${etiqueta}: ${mensajeFormato}`);
+            if (mostrarMensajes) marcarError(campoId, errorId, mensajeFormato);
+            return;
+        }
+        limpiarError(campoId, errorId);
+    }
+
     function validarFormulario(mostrarMensajes = true) {
         const listaErrores = [];
 
-        const nombre = $("nombre").value.trim().replace(/\s+/g, " ");
-        const apellido = $("apellido").value.trim().replace(/\s+/g, " ");
-        const email = $("email").value.trim().toLowerCase();
-        const telefono = $("telefono").value.trim();
-        const patente = $("patente").value.trim().toUpperCase();
-        const vehiculo = $("vehiculo").value.trim().replace(/\s+/g, " ");
-        const servicioId = $("servicio").value;
-        const hora = $("hora-turno").value;
-        const acepto = $("acepto").checked;
+        const nombre = ($("nombre")?.value || "").trim().replace(/\s+/g, " ");
+        const apellido = ($("apellido")?.value || "").trim().replace(/\s+/g, " ");
+        const email = ($("email")?.value || "").trim().toLowerCase();
+        const telefono = ($("telefono")?.value || "").trim();
+        const patente = ($("patente")?.value || "").trim().toUpperCase();
+        const marca = ($("marca")?.value || "").trim().replace(/\s+/g, " ");
+        const modelo = ($("modelo")?.value || "").trim().replace(/\s+/g, " ");
+        const servicioId = $("servicio")?.value || "";
+        const hora = $("hora-turno")?.value || "";
+        const acepto = Boolean($("acepto")?.checked);
 
-        // 1. Nombre
-        if (!nombre) {
-            listaErrores.push("Nombre: es obligatorio.");
-            if (mostrarMensajes) marcarError("nombre", "error-nombre", "Ingresá tu nombre.");
-        } else if (nombre.length < 2 || nombre.length > 40 || !EXPR_NOMBRE.test(nombre)) {
-            listaErrores.push("Nombre: solo letras y espacios simples (2 a 40 caracteres).");
-            if (mostrarMensajes) marcarError("nombre", "error-nombre", "Usá solo letras y espacios simples (2 a 40 caracteres).");
-        } else {
-            limpiarError("nombre", "error-nombre");
-        }
+        validarCampoTextoObligatorio({
+            valor: nombre,
+            campoId: "nombre",
+            errorId: "error-nombre",
+            etiqueta: "Nombre",
+            minLen: 2,
+            maxLen: 40,
+            regex: EXPR_NOMBRE,
+            mensajeVacio: "es obligatorio.",
+            mensajeFormato: "solo letras y espacios simples (2 a 40 caracteres).",
+            mostrarMensajes,
+            listaErrores
+        });
 
-        // 2. Apellido
-        if (!apellido) {
-            listaErrores.push("Apellido: es obligatorio.");
-            if (mostrarMensajes) marcarError("apellido", "error-apellido", "Ingresá tu apellido.");
-        } else if (apellido.length < 2 || apellido.length > 40 || !EXPR_NOMBRE.test(apellido)) {
-            listaErrores.push("Apellido: solo letras y espacios simples (2 a 40 caracteres).");
-            if (mostrarMensajes) marcarError("apellido", "error-apellido", "Usá solo letras y espacios simples (2 a 40 caracteres).");
-        } else {
-            limpiarError("apellido", "error-apellido");
-        }
+        validarCampoTextoObligatorio({
+            valor: apellido,
+            campoId: "apellido",
+            errorId: "error-apellido",
+            etiqueta: "Apellido",
+            minLen: 2,
+            maxLen: 40,
+            regex: EXPR_NOMBRE,
+            mensajeVacio: "es obligatorio.",
+            mensajeFormato: "solo letras y espacios simples (2 a 40 caracteres).",
+            mostrarMensajes,
+            listaErrores
+        });
 
-        // 3. Correo electrónico
         if (!email) {
             listaErrores.push("Correo electrónico: es obligatorio.");
             if (mostrarMensajes) marcarError("email", "error-email", "Ingresá tu correo electrónico.");
@@ -341,7 +397,6 @@
             limpiarError("email", "error-email");
         }
 
-        // 4. Teléfono / WhatsApp
         if (!telefono) {
             listaErrores.push("Teléfono / WhatsApp: es obligatorio.");
             if (mostrarMensajes) marcarError("telefono", "error-telefono", "Ingresá tu número de teléfono o WhatsApp.");
@@ -352,7 +407,6 @@
             limpiarError("telefono", "error-telefono");
         }
 
-        // 5. Patente
         if (!patente) {
             listaErrores.push("Patente: es obligatoria.");
             if (mostrarMensajes) marcarError("patente", "error-patente", "Ingresá la patente del vehículo.");
@@ -363,18 +417,34 @@
             limpiarError("patente", "error-patente");
         }
 
-        // 6. Vehículo / Marca
-        if (!vehiculo) {
-            listaErrores.push("Vehículo / Marca: es obligatorio.");
-            if (mostrarMensajes) marcarError("vehiculo", "error-vehiculo", "Ingresá la marca o modelo del vehículo.");
-        } else if (vehiculo.length < 2 || !EXPR_VEHICULO.test(vehiculo)) {
-            listaErrores.push("Vehículo / Marca: mínimo 2 caracteres sin espacios dobles.");
-            if (mostrarMensajes) marcarError("vehiculo", "error-vehiculo", "Ingresá al menos 2 caracteres válidos (ej: Fiat Cronos).");
-        } else {
-            limpiarError("vehiculo", "error-vehiculo");
-        }
+        validarCampoTextoObligatorio({
+            valor: marca,
+            campoId: "marca",
+            errorId: "error-marca",
+            etiqueta: "Marca",
+            minLen: 2,
+            maxLen: 40,
+            regex: EXPR_MARCA,
+            mensajeVacio: "es obligatoria.",
+            mensajeFormato: "solo letras y espacios simples, sin números (2 a 40 caracteres).",
+            mostrarMensajes,
+            listaErrores
+        });
 
-        // 7. Servicio
+        validarCampoTextoObligatorio({
+            valor: modelo,
+            campoId: "modelo",
+            errorId: "error-modelo",
+            etiqueta: "Modelo",
+            minLen: 1,
+            maxLen: 40,
+            regex: EXPR_MODELO,
+            mensajeVacio: "es obligatorio.",
+            mensajeFormato: "letras, números y espacios simples (1 a 40 caracteres).",
+            mostrarMensajes,
+            listaErrores
+        });
+
         if (!servicioId) {
             listaErrores.push("Servicio: elegí una opción del listado.");
             if (mostrarMensajes) marcarError("servicio", "error-servicio", "Seleccioná el servicio que querés realizar.");
@@ -382,29 +452,27 @@
             limpiarError("servicio", "error-servicio");
         }
 
-        // 8. Fecha DD / MM / AAAA
-        const resFecha = validarYConvertirFecha(
-            $("fecha-dia").value.trim(),
-            $("fecha-mes").value.trim(),
-            $("fecha-anio").value.trim()
-        );
+        const diaVal = ($("fecha-dia")?.value || "").trim();
+        const mesVal = ($("fecha-mes")?.value || "").trim();
+        const anioVal = ($("fecha-anio")?.value || "").trim();
+        const resFecha = validarYConvertirFecha(diaVal, mesVal, anioVal);
+
         if (resFecha.error) {
             listaErrores.push(`Fecha: ${resFecha.error}`);
             if (mostrarMensajes) {
-                $("fecha-dia").classList.add("invalido");
-                $("fecha-mes").classList.add("invalido");
-                $("fecha-anio").classList.add("invalido");
-                $("error-fecha").textContent = resFecha.error;
+                $("fecha-dia")?.classList.add("invalido");
+                $("fecha-mes")?.classList.add("invalido");
+                $("fecha-anio")?.classList.add("invalido");
+                if ($("error-fecha")) $("error-fecha").textContent = resFecha.error;
             }
         } else {
-            $("fecha-dia").classList.remove("invalido");
-            $("fecha-mes").classList.remove("invalido");
-            $("fecha-anio").classList.remove("invalido");
-            $("error-fecha").textContent = "";
+            $("fecha-dia")?.classList.remove("invalido");
+            $("fecha-mes")?.classList.remove("invalido");
+            $("fecha-anio")?.classList.remove("invalido");
+            if ($("error-fecha")) $("error-fecha").textContent = "";
         }
 
-        // 9. Bloque horario
-        const opcionHora = $("hora-turno").selectedOptions[0];
+        const opcionHora = $("hora-turno")?.selectedOptions?.[0];
         if (!hora) {
             listaErrores.push("Horario: seleccioná un bloque disponible.");
             if (mostrarMensajes) marcarError("hora-turno", "error-hora", "Elegí un bloque horario disponible.");
@@ -415,11 +483,12 @@
             limpiarError("hora-turno", "error-hora");
         }
 
-        // 10. Check de WhatsApp
         if (!acepto) {
             listaErrores.push("Confirmación por WhatsApp: marcá la casilla para continuar.");
-            if (mostrarMensajes) $("error-acepto").textContent = "Marcá la casilla para enviar la confirmación por WhatsApp.";
-        } else {
+            if (mostrarMensajes && $("error-acepto")) {
+                $("error-acepto").textContent = "Marcá la casilla para enviar la confirmación por WhatsApp.";
+            }
+        } else if ($("error-acepto")) {
             $("error-acepto").textContent = "";
         }
 
@@ -429,15 +498,17 @@
         }
 
         const cajaErrores = $("resumen-errores");
-        if (mostrarMensajes && !esValido && formularioTocado) {
-            cajaErrores.classList.remove("oculto");
-            cajaErrores.innerHTML =
-                "<strong>Revisá los siguientes puntos para habilitar el botón:</strong><ul>" +
-                listaErrores.map(err => `<li>${err}</li>`).join("") +
-                "</ul>";
-        } else {
-            cajaErrores.classList.add("oculto");
-            cajaErrores.innerHTML = "";
+        if (cajaErrores) {
+            if (mostrarMensajes && !esValido && formularioTocado) {
+                cajaErrores.classList.remove("oculto");
+                cajaErrores.innerHTML =
+                    "<strong>Revisá los siguientes puntos para habilitar el botón:</strong><ul>" +
+                    listaErrores.map(err => `<li>${err}</li>`).join("") +
+                    "</ul>";
+            } else {
+                cajaErrores.classList.add("oculto");
+                cajaErrores.innerHTML = "";
+            }
         }
 
         return {
@@ -447,7 +518,8 @@
             email,
             telefono,
             patente,
-            vehiculo,
+            marca,
+            modelo,
             servicioId,
             resFecha,
             hora
@@ -468,14 +540,16 @@
             .trim();
     }
 
-    function armarMensajeWhatsApp({ nombre, apellido, telefono, email, vehiculo, patente, servicioNombre, fechaTexto, hora }) {
+    function armarMensajeWhatsApp({ nombre, apellido, telefono, email, marca, modelo, patente, servicioNombre, fechaTexto, hora }) {
         const nombreCompleto = `${limpiarSinEspecificar(nombre)} ${limpiarSinEspecificar(apellido)}`.trim();
         return [
             `Hola ${limpiarSinEspecificar(nombre)}! Recibimos tu solicitud de turno en el lavadero:`,
             `- Cliente: ${nombreCompleto}`,
             `- Teléfono: ${limpiarSinEspecificar(telefono)}`,
             `- Correo: ${limpiarSinEspecificar(email)}`,
-            `- Vehículo: ${limpiarSinEspecificar(vehiculo)} (${limpiarSinEspecificar(patente)})`,
+            `- Patente: ${limpiarSinEspecificar(patente)}`,
+            `- Marca: ${limpiarSinEspecificar(marca)}`,
+            `- Modelo: ${limpiarSinEspecificar(modelo)}`,
             `- Servicio: ${limpiarSinEspecificar(servicioNombre)}`,
             `- Fecha: ${fechaTexto}`,
             `- Horario (bloque de 2 hs): ${formatearRangoBloque(hora)}`,
@@ -517,8 +591,28 @@
         }
     }
 
+    function completarFechaHoySiEstaVacia() {
+        const hoyISO = fechaMinimaISO || obtenerHoyLocalISO();
+        const partes = isoAPartes(hoyISO);
+        if (!partes) return hoyISO;
+
+        if ($("fecha-dia") && !$("fecha-dia").value.trim()) {
+            $("fecha-dia").value = partes.dia;
+        }
+        if ($("fecha-mes") && !$("fecha-mes").value.trim()) {
+            $("fecha-mes").value = partes.mes;
+        }
+        if ($("fecha-anio") && !$("fecha-anio").value.trim()) {
+            $("fecha-anio").value = partes.anio;
+        }
+        return hoyISO;
+    }
+
     async function consultarDisponibilidad(fechaISO = "", inicializarConHoy = false) {
         const hoyISO = obtenerHoyLocalISO();
+        if (inicializarConHoy) {
+            completarFechaHoySiEstaVacia();
+        }
         const query = fechaISO ? `?fecha=${encodeURIComponent(fechaISO)}` : "";
         try {
             const data = await llamarApi(`${URL_TURNOS}/disponibilidad${query}`);
@@ -534,9 +628,9 @@
             }
 
             if (inicializarConHoy && pMin) {
-                $("fecha-dia").value = pMin.dia;
-                $("fecha-mes").value = pMin.mes;
-                $("fecha-anio").value = pMin.anio;
+                if ($("fecha-dia")) $("fecha-dia").value = pMin.dia;
+                if ($("fecha-mes")) $("fecha-mes").value = pMin.mes;
+                if ($("fecha-anio")) $("fecha-anio").value = pMin.anio;
                 ultimaFechaConsultada = fechaMinimaISO;
                 if (data?.fecha && data.fecha !== fechaMinimaISO) {
                     return consultarDisponibilidad(fechaMinimaISO, false);
@@ -547,37 +641,44 @@
                 ? data.bloques
                 : bloquesBaseFallback();
 
-            const horaSeleccionadaAntes = $("hora-turno").value;
+            const selectHora = $("hora-turno");
+            if (selectHora) {
+                const horaSeleccionadaAntes = selectHora.value;
+                selectHora.innerHTML =
+                    '<option value="">Elegí un bloque de horario:</option>' +
+                    bloques.map(b => {
+                        const valorHora = `${b.inicio}:00`;
+                        const estaOcupado = Boolean(b.ocupado) || (b.disponible === false);
+                        const texto = estaOcupado ? `${b.etiqueta} (OCUPADO)` : b.etiqueta;
+                        return `<option value="${valorHora}" ${estaOcupado ? "disabled" : ""}>${texto}</option>`;
+                    }).join("");
 
-            $("hora-turno").innerHTML =
-                '<option value="">Elegí un bloque de horario:</option>' +
-                bloques.map(b => {
-                    const valorHora = `${b.inicio}:00`;
-                    const estaOcupado = Boolean(b.ocupado) || (b.disponible === false);
-                    const texto = estaOcupado ? `${b.etiqueta} (OCUPADO)` : b.etiqueta;
-                    return `<option value="${valorHora}" ${estaOcupado ? "disabled" : ""}>${texto}</option>`;
-                }).join("");
-
-            if (horaSeleccionadaAntes) {
-                const sigueDisponible = Array.from($("hora-turno").options).some(
-                    opt => opt.value === horaSeleccionadaAntes && !opt.disabled
-                );
-                $("hora-turno").value = sigueDisponible ? horaSeleccionadaAntes : "";
+                if (horaSeleccionadaAntes) {
+                    const sigueDisponible = Array.from(selectHora.options).some(
+                        opt => opt.value === horaSeleccionadaAntes && !opt.disabled
+                    );
+                    selectHora.value = sigueDisponible ? horaSeleccionadaAntes : "";
+                }
             }
         } catch (err) {
             console.warn("No se pudo consultar /api/turnos/disponibilidad:", err);
+            if (inicializarConHoy) {
+                completarFechaHoySiEstaVacia();
+            }
             const bloques = bloquesBaseFallback();
-            $("hora-turno").innerHTML =
-                '<option value="">Elegí un bloque de horario:</option>' +
-                bloques.map(b => `<option value="${b.inicio}:00">${b.etiqueta}</option>`).join("");
+            if ($("hora-turno")) {
+                $("hora-turno").innerHTML =
+                    '<option value="">Elegí un bloque de horario:</option>' +
+                    bloques.map(b => `<option value="${b.inicio}:00">${b.etiqueta}</option>`).join("");
+            }
         }
     }
 
     function alCambiarFecha() {
         const res = validarYConvertirFecha(
-            $("fecha-dia").value.trim(),
-            $("fecha-mes").value.trim(),
-            $("fecha-anio").value.trim()
+            ($("fecha-dia")?.value || "").trim(),
+            ($("fecha-mes")?.value || "").trim(),
+            ($("fecha-anio")?.value || "").trim()
         );
         if (res.iso && res.iso !== ultimaFechaConsultada) {
             ultimaFechaConsultada = res.iso;
@@ -614,8 +715,7 @@
         validarFormulario(true);
     }
 
-    // Eventos de sanitización y validación en tiempo real
-    $("nombre").addEventListener("input", function () {
+    $("nombre")?.addEventListener("input", function () {
         this.value = this.value
             .replace(/^\s+/, "")
             .replace(/\s{2,}/g, " ")
@@ -623,7 +723,7 @@
         alEditarCampoMientrasEspera();
     });
 
-    $("apellido").addEventListener("input", function () {
+    $("apellido")?.addEventListener("input", function () {
         this.value = this.value
             .replace(/^\s+/, "")
             .replace(/\s{2,}/g, " ")
@@ -631,12 +731,12 @@
         alEditarCampoMientrasEspera();
     });
 
-    $("email").addEventListener("input", function () {
+    $("email")?.addEventListener("input", function () {
         this.value = this.value.replace(/\s+/g, "");
         alEditarCampoMientrasEspera();
     });
 
-    $("telefono").addEventListener("input", function () {
+    $("telefono")?.addEventListener("input", function () {
         let val = this.value.replace(/\s+/g, "");
         val = val.startsWith("+")
             ? "+" + val.slice(1).replace(/[^0-9]/g, "")
@@ -645,12 +745,20 @@
         alEditarCampoMientrasEspera();
     });
 
-    $("patente").addEventListener("input", function () {
+    $("patente")?.addEventListener("input", function () {
         this.value = this.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
         alEditarCampoMientrasEspera();
     });
 
-    $("vehiculo").addEventListener("input", function () {
+    $("marca")?.addEventListener("input", function () {
+        this.value = this.value
+            .replace(/^\s+/, "")
+            .replace(/\s{2,}/g, " ")
+            .replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]/g, "");
+        alEditarCampoMientrasEspera();
+    });
+
+    $("modelo")?.addEventListener("input", function () {
         this.value = this.value
             .replace(/^\s+/, "")
             .replace(/\s{2,}/g, " ")
@@ -658,25 +766,27 @@
         alEditarCampoMientrasEspera();
     });
 
-    $("servicio").addEventListener("change", alEditarCampoMientrasEspera);
-    $("hora-turno").addEventListener("change", alEditarCampoMientrasEspera);
-    $("acepto").addEventListener("change", alEditarCampoMientrasEspera);
+    $("servicio")?.addEventListener("change", alEditarCampoMientrasEspera);
+    $("hora-turno")?.addEventListener("change", alEditarCampoMientrasEspera);
+    $("acepto")?.addEventListener("change", alEditarCampoMientrasEspera);
 
     ["fecha-dia", "fecha-mes", "fecha-anio"].forEach((id, indice, campos) => {
-        $(id).addEventListener("input", function () {
+        const el = $(id);
+        if (!el) return;
+        el.addEventListener("input", function () {
             if (esperandoConfirmacionGmail) {
                 ocultarEstadosGmail();
             }
             formularioTocado = true;
             this.value = this.value.replace(/[^0-9]/g, "");
             const largoMax = parseInt(this.getAttribute("maxlength"), 10);
-            if (this.value.length >= largoMax && indice < campos.length - 1) {
-                $(campos[indice + 1]).focus();
-                $(campos[indice + 1]).select();
+            if (largoMax && this.value.length >= largoMax && indice < campos.length - 1) {
+                $(campos[indice + 1])?.focus();
+                $(campos[indice + 1])?.select();
             }
             alCambiarFecha();
         });
-        $(id).addEventListener("blur", alCambiarFecha);
+        el.addEventListener("blur", alCambiarFecha);
     });
 
     async function enviarSolicitudTurno(esReenvio = false) {
@@ -684,7 +794,7 @@
         const estado = validarFormulario(true);
         if (!estado.esValido || !estado.resFecha.iso) return;
 
-        const optServicio = $("servicio").selectedOptions[0];
+        const optServicio = $("servicio")?.selectedOptions?.[0];
         const servicioNombre = optServicio ? (optServicio.dataset.nombre || optServicio.textContent) : "";
 
         const payload = {
@@ -693,16 +803,15 @@
             email: estado.email,
             telefono: estado.telefono,
             patente: estado.patente,
-            marca: estado.vehiculo,
+            marca: estado.marca,
+            modelo: estado.modelo,
             servicio_id: parseInt(estado.servicioId, 10),
             fecha: estado.resFecha.iso,
             hora: estado.hora
         };
 
-        $("btn-enviar").disabled = true;
-        if ($("btn-reenviar-gmail")) {
-            $("btn-reenviar-gmail").disabled = true;
-        }
+        if ($("btn-enviar")) $("btn-enviar").disabled = true;
+        if ($("btn-reenviar-gmail")) $("btn-reenviar-gmail").disabled = true;
 
         try {
             const respuesta = await llamarApi(URL_TURNOS, "POST", payload);
@@ -716,11 +825,13 @@
 
             const datosResumen = {
                 turnoId,
+                fechaISO: estado.resFecha.iso,
                 nombre: estado.nombre,
                 apellido: estado.apellido,
                 telefono: estado.telefono,
                 email: estado.email,
-                vehiculo: estado.vehiculo,
+                marca: estado.marca,
+                modelo: estado.modelo,
                 patente: estado.patente,
                 servicioNombre,
                 fechaTexto: estado.resFecha.textoFecha,
@@ -741,9 +852,11 @@
             await consultarDisponibilidad(estado.resFecha.iso, false);
         } catch (err) {
             const cajaErrores = $("resumen-errores");
-            cajaErrores.classList.remove("oculto");
-            cajaErrores.innerHTML = `<strong>No se pudo registrar el turno:</strong> ${err.message || "verificá los datos o la disponibilidad."}`;
-            $("btn-enviar").disabled = false;
+            if (cajaErrores) {
+                cajaErrores.classList.remove("oculto");
+                cajaErrores.innerHTML = `<strong>No se pudo registrar el turno:</strong> ${err.message || "verificá los datos o la disponibilidad."}`;
+            }
+            if ($("btn-enviar")) $("btn-enviar").disabled = false;
         } finally {
             if ($("btn-reenviar-gmail")) {
                 $("btn-reenviar-gmail").disabled = false;
@@ -751,7 +864,7 @@
         }
     }
 
-    $("form-contacto").addEventListener("submit", async function (evento) {
+    $("form-contacto")?.addEventListener("submit", async function (evento) {
         evento.preventDefault();
         await enviarSolicitudTurno(false);
     });
@@ -763,41 +876,35 @@
 
     $("btn-reintentar-turno")?.addEventListener("click", async () => {
         ocultarEstadosGmail();
-        $("hora-turno").value = "";
+        if ($("hora-turno")) $("hora-turno").value = "";
         formularioTocado = false;
         await consultarDisponibilidad(fechaMinimaISO || obtenerHoyLocalISO(), true);
         validarFormulario(false);
     });
 
-    $("btn-nuevo-turno").addEventListener("click", async () => {
+    $("btn-nuevo-turno")?.addEventListener("click", async () => {
         ocultarEstadosGmail();
         solicitudActualCache = null;
-        $("mensaje-exito").classList.add("oculto");
-        $("form-contacto").classList.remove("oculto");
-        $("hora-turno").value = "";
-        $("acepto").checked = false;
+        $("mensaje-exito")?.classList.add("oculto");
+        $("form-contacto")?.classList.remove("oculto");
+        if ($("hora-turno")) $("hora-turno").value = "";
+        if ($("acepto")) $("acepto").checked = false;
         formularioTocado = false;
         await consultarDisponibilidad(fechaMinimaISO || obtenerHoyLocalISO(), true);
         validarFormulario(false);
     });
 
-    // Inicialización al cargar la página
-    async function iniciarFormularioTurnos() {
-        const pHoy = isoAPartes(obtenerHoyLocalISO());
-        if (pHoy) {
-            $("fecha-dia").value = pHoy.dia;
-            $("fecha-mes").value = pHoy.mes;
-            $("fecha-anio").value = pHoy.anio;
-        }
+    async function inicializarFormularioTurnos() {
         conectarPreseleccionDesdeTarjetas();
+        const hoyInicial = completarFechaHoySiEstaVacia();
         await cargarServiciosSiFaltan();
-        await consultarDisponibilidad("", true);
+        await consultarDisponibilidad(hoyInicial, true);
         validarFormulario(false);
     }
 
     if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", iniciarFormularioTurnos);
+        document.addEventListener("DOMContentLoaded", inicializarFormularioTurnos);
     } else {
-        iniciarFormularioTurnos();
+        inicializarFormularioTurnos();
     }
 })();

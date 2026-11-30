@@ -7,9 +7,10 @@ import uuid
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.mail import send_mail
+from django.core.mail import EmailMultiAlternatives
 from django.db import transaction
 from django.utils import timezone
+from django.utils.html import escape
 
 from catalogos.models import Estado, Servicio
 from clientes.models import Cliente, Vehiculo
@@ -33,12 +34,64 @@ RE_NOMBRE_APELLIDO = re.compile(r"^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?: [A-Z
 RE_EMAIL = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 RE_TELEFONO = re.compile(r"^\+?[0-9]{6,15}$")
 RE_PATENTE = re.compile(r"^[A-Z0-9]{6,8}$")
-RE_MARCA = re.compile(r"^[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ]+(?: [A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ]+)*$")
+RE_MARCA = re.compile(r"^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*$")
+RE_MODELO = re.compile(r"^[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ]+(?: [A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ]+)*$")
 
 
 def colapsar_espacios(valor: str) -> str:
     """Quita espacios a los extremos y reduce espacios múltiples internos a uno solo."""
     return " ".join((valor or "").strip().split())
+
+
+def validar_y_normalizar_marca(marca: str) -> str:
+    """Valida y normaliza la marca del vehículo (solo letras y espacios simples)."""
+    marca_limpia = colapsar_espacios(marca)
+    if (
+        not marca_limpia
+        or len(marca_limpia) < 2
+        or len(marca_limpia) > 40
+        or not RE_MARCA.match(marca_limpia)
+    ):
+        raise ValidationError(
+            {"marca": "La marca debe tener entre 2 y 40 letras y espacios simples (sin números)."}
+        )
+    return marca_limpia
+
+
+def validar_y_normalizar_modelo(modelo: str) -> str:
+    """Valida y normaliza el modelo del vehículo (letras, números y espacios simples)."""
+    modelo_limpio = colapsar_espacios(modelo)
+    if (
+        not modelo_limpio
+        or len(modelo_limpio) < 1
+        or len(modelo_limpio) > 40
+        or not RE_MODELO.match(modelo_limpio)
+    ):
+        raise ValidationError(
+            {"modelo": "El modelo debe tener entre 1 y 40 caracteres alfanuméricos y espacios simples."}
+        )
+    return modelo_limpio
+
+
+def _validar_conflicto_patente_existente(patente: str, marca: str, modelo: str) -> None:
+    """
+    Impide registrar o confirmar datos distintos para una patente ya existente en Vehiculo.
+    """
+    vehiculo_existente = Vehiculo.objects.filter(patente__iexact=patente).first()
+    if not vehiculo_existente:
+        return
+
+    marca_actual = colapsar_espacios(vehiculo_existente.marca).lower()
+    modelo_actual = colapsar_espacios(vehiculo_existente.modelo).lower()
+    marca_nueva = colapsar_espacios(marca).lower()
+    modelo_nuevo = colapsar_espacios(modelo).lower()
+
+    if marca_actual != marca_nueva or modelo_actual != modelo_nuevo:
+        raise ValidationError(
+            f"La patente {patente} ya existe registrada con otros datos "
+            f"({vehiculo_existente.marca} {vehiculo_existente.modelo}). "
+            f"No se pueden asignar dos vehículos diferentes a la misma patente."
+        )
 
 
 def sumar_un_mes_calendario(fecha_base: date) -> date:
@@ -155,12 +208,13 @@ def _obtener_datos_turno(turno: Turno) -> dict:
     patente = turno.vehiculo.patente if turno.vehiculo else turno.solicitante_patente
 
     if turno.vehiculo:
-        marca = (turno.vehiculo.marca or "").strip()
-        modelo = (turno.vehiculo.modelo or "").strip()
-        vehiculo_texto = marca if modelo.lower() in ("", "sin especificar", "none") else f"{marca} {modelo}".strip()
+        marca = colapsar_espacios(turno.vehiculo.marca)
+        modelo = colapsar_espacios(turno.vehiculo.modelo)
     else:
-        marca = (turno.solicitante_marca or "").strip()
-        vehiculo_texto = marca if marca.lower() not in ("", "sin especificar", "none") else ""
+        marca = colapsar_espacios(turno.solicitante_marca)
+        modelo = colapsar_espacios(turno.solicitante_modelo)
+
+    vehiculo_texto = f"{marca} {modelo}".strip()
 
     return {
         "nombre": nombre,
@@ -168,6 +222,8 @@ def _obtener_datos_turno(turno: Turno) -> dict:
         "telefono": telefono,
         "email": email,
         "patente": patente,
+        "marca": marca,
+        "modelo": modelo,
         "vehiculo_texto": vehiculo_texto,
     }
 
@@ -187,14 +243,15 @@ def construir_mensaje_whatsapp(turno: Turno) -> dict:
         hora_inicio.minute,
     )
     datos = _obtener_datos_turno(turno)
-    vehiculo_parte = f"{datos['vehiculo_texto']} ({datos['patente']})".strip() if datos["vehiculo_texto"] else f"({datos['patente']})".strip()
 
     mensaje = (
         f"Buenas, te envío los datos de mi turno ya validado por correo:\n"
         f"- Cliente: {datos['nombre']} {datos['apellido']}\n"
         f"- Teléfono: {datos['telefono']}\n"
         f"- Correo: {datos['email']}\n"
-        f"- Vehículo: {vehiculo_parte}\n"
+        f"- Patente: {datos['patente']}\n"
+        f"- Marca: {datos['marca']}\n"
+        f"- Modelo: {datos['modelo']}\n"
         f"- Servicio: {turno.servicio.nombre_servicio}\n"
         f"- Fecha: {turno.fecha.strftime('%d/%m/%Y')}\n"
         f"- Horario (bloque de 2 hs): {hora_inicio.strftime('%H:%M')} a {hora_fin.strftime('%H:%M')}\n"
@@ -223,8 +280,15 @@ def _enviar_correo_validacion_gmail(turno: Turno) -> None:
     base_url = getattr(settings, "SITE_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
     enlace_validacion = f"{base_url}/api/turnos/{turno.id_turno}/validar-email?token={turno.token_validacion_email}"
 
+    nombre_seguro = escape(turno.solicitante_nombre or "Cliente")
+    fecha_str = escape(turno.fecha.strftime("%d/%m/%Y"))
+    hora_str = escape(turno.hora.strftime("%H:%M"))
+    servicio_str = escape(turno.servicio.nombre_servicio)
+    minutos_str = escape(str(MINUTOS_VALIDACION_GMAIL))
+    enlace_seguro = escape(enlace_validacion)
+
     asunto = "Rosario Estética Vehicular — Validá tu solicitud de turno (5 min)"
-    cuerpo = (
+    cuerpo_texto = (
         f"Hola {turno.solicitante_nombre},\n\n"
         f"Recibimos tu solicitud de turno para el {turno.fecha.strftime('%d/%m/%Y')} "
         f"a las {turno.hora.strftime('%H:%M')} ({turno.servicio.nombre_servicio}).\n\n"
@@ -232,16 +296,85 @@ def _enviar_correo_validacion_gmail(turno: Turno) -> None:
         f"{enlace_validacion}\n\n"
         f"Si no solicitaste este turno, ignorá este mensaje."
     )
-    from_email = getattr(settings, "DEFAULT_FROM_EMAIL", None) or getattr(settings, "EMAIL_HOST_USER", "no-reply@rosarioestetica.com")
+
+    cuerpo_html = f"""\
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Validación de turno</title>
+</head>
+<body style="margin:0;padding:24px;background-color:#0b0b0e;font-family:Segoe UI,Arial,sans-serif;color:#f3f4f6;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:480px;background-color:#141418;border:1px solid rgba(255,255,255,0.14);border-radius:12px;overflow:hidden;">
+          <tr>
+            <td style="padding:22px 24px 12px 24px;text-align:center;border-bottom:1px solid rgba(255,255,255,0.08);">
+              <div style="font-size:18px;font-weight:800;letter-spacing:1px;color:#ffffff;">ROSARIO</div>
+              <div style="font-size:11px;font-weight:700;letter-spacing:2px;color:#ef4444;margin-top:2px;">ESTÉTICA VEHICULAR</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:22px 24px;">
+              <p style="margin:0 0 10px 0;font-size:15px;color:#f9fafb;">Hola <strong>{nombre_seguro}</strong>,</p>
+              <p style="margin:0 0 18px 0;font-size:14px;line-height:1.5;color:#d1d5db;">
+                Recibimos tu solicitud de turno. Tenés <strong style="color:#ffffff;">{minutos_str} minutos</strong> para validar tu correo y reservar el horario:
+              </p>
+
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#1b1b22;border:1px solid rgba(255,255,255,0.1);border-radius:8px;margin-bottom:20px;">
+                <tr>
+                  <td style="padding:10px 14px;border-bottom:1px solid rgba(255,255,255,0.06);font-size:12px;color:#9ca3af;">FECHA</td>
+                  <td style="padding:10px 14px;border-bottom:1px solid rgba(255,255,255,0.06);font-size:13px;font-weight:600;color:#ffffff;text-align:right;">{fecha_str}</td>
+                </tr>
+                <tr>
+                  <td style="padding:10px 14px;border-bottom:1px solid rgba(255,255,255,0.06);font-size:12px;color:#9ca3af;">HORARIO</td>
+                  <td style="padding:10px 14px;border-bottom:1px solid rgba(255,255,255,0.06);font-size:13px;font-weight:600;color:#ffffff;text-align:right;">{hora_str} hs</td>
+                </tr>
+                <tr>
+                  <td style="padding:10px 14px;font-size:12px;color:#9ca3af;">SERVICIO</td>
+                  <td style="padding:10px 14px;font-size:13px;font-weight:600;color:#ef4444;text-align:right;">{servicio_str}</td>
+                </tr>
+              </table>
+
+              <div style="text-align:center;margin:20px 0;">
+                <a href="{enlace_seguro}" style="display:inline-block;padding:12px 24px;background-color:#dc2626;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;border-radius:8px;">
+                  Validar mi correo
+                </a>
+              </div>
+
+              <p style="margin:14px 0 0 0;font-size:12px;line-height:1.45;color:#9ca3af;word-break:break-all;">
+                Si el botón no abre, copiá y pegá este enlace en tu navegador:<br>
+                <a href="{enlace_seguro}" style="color:#93c5fd;text-decoration:underline;">{enlace_seguro}</a>
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:14px 24px;background-color:#101014;border-top:1px solid rgba(255,255,255,0.08);font-size:12px;color:#9ca3af;text-align:center;">
+              Si no solicitaste este turno, podés ignorar este mensaje.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+"""
+
+    from_email = getattr(settings, "DEFAULT_FROM_EMAIL", None) or getattr(
+        settings, "EMAIL_HOST_USER", "no-reply@rosarioestetica.com"
+    )
 
     try:
-        send_mail(
+        mensaje = EmailMultiAlternatives(
             subject=asunto,
-            message=cuerpo,
+            body=cuerpo_texto,
             from_email=from_email,
-            recipient_list=[destinatario],
-            fail_silently=False,
+            to=[destinatario],
         )
+        mensaje.attach_alternative(cuerpo_html, "text/html")
+        mensaje.send(fail_silently=False)
     except Exception as exc:
         logger.warning("No se pudo enviar correo de validación para Turno #%s: %s", turno.id_turno, exc)
 
@@ -249,14 +382,24 @@ def _enviar_correo_validacion_gmail(turno: Turno) -> None:
 @transaction.atomic
 def _persistir_cliente_y_vehiculo_al_confirmar(turno: Turno) -> None:
     """
-    Crea o actualiza Cliente y Vehiculo recién cuando el turno pasa a 'confirmado'.
+    Crea o enlaza Cliente y Vehiculo recién cuando el turno pasa a 'confirmado'.
+    Si ya existe un vehículo con esa patente y sus datos difieren, rechaza la operación.
     """
     datos = _obtener_datos_turno(turno)
     patente_limpia = "".join((datos["patente"] or "").strip().upper().split())
-    marca_limpia = colapsar_espacios(datos["vehiculo_texto"]) or "Sin especificar"
+    marca_limpia = validar_y_normalizar_marca(datos["marca"])
+    modelo_limpio = validar_y_normalizar_modelo(datos["modelo"])
+
+    _validar_conflicto_patente_existente(patente_limpia, marca_limpia, modelo_limpio)
 
     # IMPORTANTE: of=("self",) evita FOR UPDATE sobre LEFT OUTER JOIN en PostgreSQL.
-    vehiculo = Vehiculo.objects.select_for_update(of=("self",)).select_related("cliente").filter(patente__iexact=patente_limpia).first()
+    vehiculo = (
+        Vehiculo.objects.select_for_update(of=("self",))
+        .select_related("cliente")
+        .filter(patente__iexact=patente_limpia)
+        .first()
+    )
+
     if vehiculo:
         cliente = vehiculo.cliente
         cliente.nombre = datos["nombre"] or cliente.nombre
@@ -269,14 +412,7 @@ def _persistir_cliente_y_vehiculo_al_confirmar(turno: Turno) -> None:
             campos_cliente.append("activo")
         cliente.save(update_fields=campos_cliente)
 
-        if marca_limpia and marca_limpia.lower() != "sin especificar":
-            vehiculo.marca = marca_limpia
-            campos_vehiculo = ["marca"]
-            if hasattr(vehiculo, "activo") and not vehiculo.activo:
-                vehiculo.activo = True
-                campos_vehiculo.append("activo")
-            vehiculo.save(update_fields=campos_vehiculo)
-        elif hasattr(vehiculo, "activo") and not vehiculo.activo:
+        if hasattr(vehiculo, "activo") and not vehiculo.activo:
             vehiculo.activo = True
             vehiculo.save(update_fields=["activo"])
     else:
@@ -305,9 +441,8 @@ def _persistir_cliente_y_vehiculo_al_confirmar(turno: Turno) -> None:
             "cliente": cliente,
             "patente": patente_limpia,
             "marca": marca_limpia,
+            "modelo": modelo_limpio,
         }
-        if any(f.name == "modelo" for f in Vehiculo._meta.fields):
-            vehiculo_kwargs["modelo"] = ""
         if any(f.name == "activo" for f in Vehiculo._meta.fields):
             vehiculo_kwargs["activo"] = True
         vehiculo = Vehiculo.objects.create(**vehiculo_kwargs)
@@ -324,26 +459,28 @@ def crear_turno(
     telefono: str,
     email: str,
     patente: str,
+    marca: str,
+    modelo: str,
     servicio_id: int,
     fecha: date,
     hora: time,
-    marca: str = "Sin especificar",
 ) -> dict:
     """
     Crea un turno en estado 'pendiente' sin registrar ni modificar Cliente o Vehiculo
-    todavía. Genera token de validación de 5 minutos y devuelve el enlace de WhatsApp
-    hacia el número del lavadero.
+    todavía, validando que no haya conflicto con una patente ya cargada.
     """
     datos_contacto = validar_datos_contacto(nombre, apellido, telefono, email)
     validar_fecha_y_bloque(fecha, hora)
 
     patente_limpia = "".join((patente or "").strip().upper().split())
     if not RE_PATENTE.match(patente_limpia):
-        raise ValidationError({"patente": "La patente debe tener entre 6 y 8 caracteres alfanuméricos sin espacios."})
+        raise ValidationError(
+            {"patente": "La patente debe tener entre 6 y 8 caracteres alfanuméricos sin espacios."}
+        )
 
-    marca_limpia = colapsar_espacios(marca) or "Sin especificar"
-    if len(marca_limpia) > 40 or not RE_MARCA.match(marca_limpia):
-        raise ValidationError({"marca": "La marca debe tener hasta 40 caracteres sin espacios dobles."})
+    marca_limpia = validar_y_normalizar_marca(marca)
+    modelo_limpio = validar_y_normalizar_modelo(modelo)
+    _validar_conflicto_patente_existente(patente_limpia, marca_limpia, modelo_limpio)
 
     hora_bloque = time(hora.hour, hora.minute)
 
@@ -382,6 +519,7 @@ def crear_turno(
         solicitante_email=datos_contacto["email"],
         solicitante_patente=patente_limpia,
         solicitante_marca=marca_limpia,
+        solicitante_modelo=modelo_limpio,
         email_validado=False,
         token_validacion_email=uuid.uuid4().hex,
         token_expira_en=ahora + timedelta(minutes=MINUTOS_VALIDACION_GMAIL),
@@ -448,7 +586,7 @@ def confirmar_turno_desde_validacion(turno_id: int, aceptado_por_usuario: bool =
         turno.save(update_fields=["estado"])
         return turno
 
-    # IMPORTANTE: Cliente y Vehiculo se crean/actualizan recién al confirmar, no en pendiente.
+    # IMPORTANTE: Cliente y Vehiculo se crean/enlazan recién al confirmar, no en pendiente.
     _persistir_cliente_y_vehiculo_al_confirmar(turno)
     turno.estado = obtener_estado_turno("confirmado")
     turno.save(update_fields=["cliente", "vehiculo", "estado"])
@@ -459,7 +597,7 @@ def confirmar_turno_desde_validacion(turno_id: int, aceptado_por_usuario: bool =
 def cambiar_estado_turno(turno_id: int, nuevo_estado_nombre: str) -> Turno:
     """
     Permite cambiar entre pendiente, confirmado y cancelado.
-    Cuando pasa a 'confirmado', crea/actualiza Cliente y Vehiculo y los enlaza al Turno.
+    Cuando pasa a 'confirmado', crea/enlaza Cliente y Vehiculo y los enlaza al Turno.
     """
     try:
         turno = (
