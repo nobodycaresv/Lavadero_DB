@@ -37,6 +37,7 @@ class Turno(models.Model):
     solicitante_email = models.EmailField(max_length=100, blank=True, default="")
     solicitante_patente = models.CharField(max_length=10, blank=True, default="")
     solicitante_marca = models.CharField(max_length=50, blank=True, default="Sin especificar")
+    solicitante_modelo = models.CharField(max_length=50, blank=True, default="")
 
     # Control de validación por Gmail (ventana de 5 minutos)
     email_validado = models.BooleanField(default=False)

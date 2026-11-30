@@ -204,32 +204,45 @@
               </div>
             </div>
 
+            <div class="campo-grupo">
+              <label for="patente">Patente *</label>
+              <input
+                type="text"
+                id="patente"
+                name="patente"
+                placeholder="Ej: AB123CD o ABC123"
+                maxlength="8"
+                class="texto-mayuscula"
+                aria-required="true"
+              />
+              <span class="error-msg" id="error-patente" role="alert"></span>
+            </div>
+
             <div class="fila-dos-columnas">
               <div class="campo-grupo">
-                <label for="patente">Patente</label>
+                <label for="marca">Marca *</label>
                 <input
                   type="text"
-                  id="patente"
-                  name="patente"
-                  placeholder="Ej: AB123CD o ABC123"
-                  maxlength="8"
-                  class="texto-mayuscula"
+                  id="marca"
+                  name="marca"
+                  placeholder="Ej: Fiat, Peugeot o Toyota"
+                  maxlength="40"
                   aria-required="true"
                 />
-                <span class="error-msg" id="error-patente" role="alert"></span>
+                <span class="error-msg" id="error-marca" role="alert"></span>
               </div>
 
               <div class="campo-grupo">
-                <label for="vehiculo">Vehículo</label>
+                <label for="modelo">Modelo *</label>
                 <input
                   type="text"
-                  id="vehiculo"
-                  name="vehiculo"
-                  placeholder="Ej: Fiat Cronos o Logan"
-                  maxlength="50"
+                  id="modelo"
+                  name="modelo"
+                  placeholder="Ej: Cronos, 208 o Corolla"
+                  maxlength="40"
                   aria-required="true"
                 />
-                <span class="error-msg" id="error-vehiculo" role="alert"></span>
+                <span class="error-msg" id="error-modelo" role="alert"></span>
               </div>
             </div>
 
@@ -377,7 +390,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="{% static 'core/js/catalogo.js' %}"></script>
-  <script src="{% static 'core/js/formulario.js' %}"></script>
+  <script src="{% static 'core/js/formulario.js' %}?v=99"></script>
   <script src="{% static 'core/js/navegacion.js' %}"></script>
 </body>
 </html>
+
