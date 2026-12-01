@@ -1,4 +1,5 @@
 import re
+from collections import defaultdict
 from decimal import Decimal
 
 from django.db import transaction
@@ -37,7 +38,11 @@ class ProveedorSerializer(serializers.ModelSerializer):
             return None
         if len(limpio) != 11:
             raise serializers.ValidationError("El CUIT debe tener exactamente 11 números (ej. 20123456789).")
-        return f"{limpio[:2]}-{limpio[2:10]}-{limpio[10]}"
+        cuit = f"{limpio[:2]}-{limpio[2:10]}-{limpio[10]}"
+        otros = Proveedor.objects.exclude(pk=self.instance.pk) if self.instance is not None else Proveedor.objects.all()
+        if otros.filter(cuit=cuit).exists():
+            raise serializers.ValidationError("Ya existe un proveedor con ese CUIT.")
+        return cuit
 
     def validate_telefono(self, value):
         telefono = (value or "").strip()
@@ -157,9 +162,49 @@ class DetalleCompraSerializer(serializers.ModelSerializer):
         }
 
     def validate_insumo(self, insumo):
-        if not insumo.activo:
+        compra = getattr(self.root, "instance", None)
+        ya_estaba = compra is not None and compra.detalles.filter(insumo=insumo).exists()
+        if not insumo.activo and not ya_estaba:
             raise serializers.ValidationError("El insumo está desactivado.")
         return insumo
+
+
+def ajustar_stock(cambios, motivo):
+    """Aplica {id_insumo: diferencia} al stock y deja un movimiento por cada insumo.
+    Si algún insumo quedaría con stock negativo, no cambia nada."""
+    ids = sorted(cambios)
+    insumos = {i.pk: i for i in Insumo.objects.select_for_update().filter(pk__in=ids)}
+    for pk in ids:
+        insumo = insumos[pk]
+        if insumo.stock_actual + cambios[pk] < 0:
+            raise serializers.ValidationError({
+                "detalle": f"No se puede modificar la compra: parte de {insumo.nombre} ya se consumió "
+                           f"(stock actual: {insumo.stock_actual} {insumo.unidad_medida})."
+            })
+    ahora = timezone.now()
+    for pk in ids:
+        diferencia = cambios[pk]
+        if diferencia == 0:
+            continue
+        Insumo.objects.filter(pk=pk).update(stock_actual=F("stock_actual") + diferencia)
+        MovimientoStock.objects.create(
+            insumo=insumos[pk], tipo_movimiento="entrada" if diferencia > 0 else "salida",
+            cantidad=abs(diferencia), fecha=ahora, motivo=motivo,
+        )
+
+
+@transaction.atomic
+def anular_compra(compra):
+    """Baja lógica: la compra queda anulada (no se borra) y se le resta al stock lo que había sumado."""
+    compra = Compra.objects.select_for_update().get(pk=compra.pk)
+    if compra.anulada:
+        raise serializers.ValidationError({"detalle": "La compra ya está anulada."})
+    cambios = defaultdict(Decimal)
+    for d in compra.detalles.all():
+        cambios[d.insumo_id] -= d.cantidad
+    ajustar_stock(cambios, f"Anulación compra #{compra.pk}")
+    compra.anulada = True
+    compra.save(update_fields=["anulada"])
 
 
 class CompraSerializer(serializers.ModelSerializer):
@@ -169,8 +214,8 @@ class CompraSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Compra
-        fields = ["id_compra", "proveedor", "proveedor_nombre", "fecha", "total", "detalles"]
-        read_only_fields = ["id_compra", "total"]
+        fields = ["id_compra", "proveedor", "proveedor_nombre", "fecha", "total", "anulada", "detalles"]
+        read_only_fields = ["id_compra", "total", "anulada"]
 
     def validate_fecha(self, value):
         previo = self.instance.fecha if self.instance else None
@@ -204,6 +249,28 @@ class CompraSerializer(serializers.ModelSerializer):
                 fecha=fecha, motivo=f"Compra #{compra.id_compra}",
             )
         return compra
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        if instance.anulada:
+            raise serializers.ValidationError({"detalle": "La compra está anulada y no se puede modificar."})
+        validated_data.pop("fecha", None)
+        detalles = validated_data.pop("detalles", None)
+        for campo, valor in validated_data.items():
+            setattr(instance, campo, valor)
+        if detalles is not None:
+            cambios = defaultdict(Decimal)
+            for d in instance.detalles.all():
+                cambios[d.insumo_id] -= d.cantidad
+            for d in detalles:
+                cambios[d["insumo"].pk] += d["cantidad"]
+            ajustar_stock(cambios, f"Ajuste compra #{instance.pk}")
+            instance.detalles.all().delete()
+            for d in detalles:
+                DetalleCompra.objects.create(compra=instance, **d)
+            instance.total = sum((d["cantidad"] * d["precio_unitario"] for d in detalles), Decimal("0"))
+        instance.save()
+        return instance
 
 
 class ProveedorOpcionSerializer(serializers.ModelSerializer):

@@ -12,6 +12,7 @@ from .serializers_insumos import (
     MovimientoStockSerializer,
     ProveedorOpcionSerializer,
     ProveedorSerializer,
+    anular_compra,
 )
 
 
@@ -61,11 +62,17 @@ class MovimientoStockViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, v
         return qs.filter(insumo_id=insumo) if insumo else qs
 
 
-class CompraViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.CreateModelMixin, viewsets.GenericViewSet):
-    """Las compras se registran y se consultan. No se editan ni se borran porque ya movieron stock."""
+class CompraViewSet(
+    mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.CreateModelMixin,
+    mixins.UpdateModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet,
+):
+    """CRUD de compras. Editar ajusta el stock; eliminar es una baja lógica: la compra queda anulada y se devuelve el stock."""
 
     queryset = Compra.objects.select_related("proveedor").prefetch_related("detalles__insumo").order_by("-fecha", "-id_compra")
     serializer_class = CompraSerializer
+
+    def perform_destroy(self, instance):
+        anular_compra(instance)
 
     @action(detail=False, methods=["get"])
     def opciones(self, request):

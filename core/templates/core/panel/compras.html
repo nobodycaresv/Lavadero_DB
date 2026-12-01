@@ -5,7 +5,7 @@
 
 {% block contenido %}
 <div class="tarjeta">
-    <h2 class="subtitulo">Registrar compra</h2>
+    <h2 class="subtitulo" id="form-titulo">Registrar compra</h2>
     <form id="form">
         <div class="form-group con-titulos">
             <div class="campo">
@@ -19,7 +19,8 @@
         <div class="form-group">
             <button type="button" id="agregar">+ Agregar insumo</button>
             <strong id="total">Total: $0</strong>
-            <button type="submit">Registrar compra</button>
+            <button type="submit" id="btn-guardar">Registrar compra</button>
+            <button type="button" id="btn-cancelar" style="display:none;">Cancelar</button>
         </div>
     </form>
     <p id="aviso-vacio" hidden>
@@ -31,7 +32,7 @@
     <h2 class="subtitulo">Compras registradas</h2>
     <table>
         <thead>
-            <tr><th>N°</th><th>Fecha</th><th>Proveedor</th><th>Detalle</th><th>Total</th></tr>
+            <tr><th>N°</th><th>Fecha</th><th>Proveedor</th><th>Detalle</th><th>Total</th><th>Estado</th><th>Acciones</th></tr>
         </thead>
         <tbody id="tabla"></tbody>
     </table>
@@ -45,6 +46,8 @@
     const esc = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
     const num = n => Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 });
     let insumos = [];
+    let lista = [];
+    let editando = null;
 
     async function cargarOpciones() {
         const o = await api(`${API}/opciones`);
@@ -58,14 +61,17 @@
         calcularTotal();
     }
 
-    function agregarLinea() {
+    function agregarLinea(previa = null) {
+        if (previa && !insumos.some(i => i.id_insumo === previa.insumo)) {
+            insumos.push({ id_insumo: previa.insumo, nombre: previa.insumo_nombre, unidad_medida: '', costo_unitario: previa.precio_unitario });
+        }
         const fila = document.createElement('div');
         fila.className = 'form-group con-titulos linea';
         fila.innerHTML = `
             <div class="campo"><label>Insumo</label>
             <select class="l-insumo" required>
                 <option value="">Elegí un insumo</option>
-                ${insumos.map(i => `<option value="${i.id_insumo}" data-costo="${i.costo_unitario}">${esc(i.nombre)} (${esc(i.unidad_medida)})</option>`).join('')}
+                ${insumos.map(i => `<option value="${i.id_insumo}" data-costo="${i.costo_unitario}">${esc(i.nombre)}${i.unidad_medida ? ` (${esc(i.unidad_medida)})` : ''}</option>`).join('')}
             </select></div>
             <div class="campo"><label>Cantidad</label>
             <input type="number" class="l-cantidad" placeholder="Ej: 2.5" step="0.01" min="0.01" required></div>
@@ -83,6 +89,11 @@
         fila.querySelector('.l-quitar').addEventListener('click', () => {
             if (document.querySelectorAll('.linea').length > 1) { fila.remove(); bloquearInsumosRepetidos(); calcularTotal(); }
         });
+        if (previa) {
+            fila.querySelector('.l-insumo').value = previa.insumo;
+            fila.querySelector('.l-cantidad').value = previa.cantidad;
+            fila.querySelector('.l-precio').value = previa.precio_unitario;
+        }
         $('lineas').appendChild(fila);
         bloquearInsumosRepetidos();
     }
@@ -110,35 +121,79 @@
         $('total').textContent = 'Total: $' + num(total);
     }
 
+    function salirDeEdicion() {
+        editando = null;
+        $('form-titulo').textContent = 'Registrar compra';
+        $('btn-guardar').textContent = 'Registrar compra';
+        $('btn-cancelar').style.display = 'none';
+        cargarOpciones();
+    }
+
+    function editar(id) {
+        const c = lista.find(x => x.id_compra === id);
+        if (!c) return;
+        editando = id;
+        if (![...$('proveedor').options].some(o => o.value == c.proveedor)) {
+            $('proveedor').add(new Option(c.proveedor_nombre, c.proveedor));
+        }
+        $('proveedor').value = c.proveedor;
+        $('lineas').innerHTML = '';
+        c.detalles.forEach(d => agregarLinea(d));
+        $('form-titulo').textContent = `Editando compra #${id}`;
+        $('btn-guardar').textContent = 'Actualizar compra';
+        $('btn-cancelar').style.display = '';
+        calcularTotal();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function eliminar(id) {
+        const ok = await confirmarAccion('Eliminar compra', `¿Querés eliminar la compra #${id}? Queda anulada (no se borra de la base de datos) y se resta del stock lo que había sumado.`, 'Eliminar', 'eliminar');
+        if (ok && await api(`${API}/${id}`, 'DELETE')) {
+            avisar('Compra anulada y stock ajustado');
+            if (editando === id) salirDeEdicion();
+            cargar();
+            cargarOpciones();
+        }
+    }
+
     async function cargar() {
-        const lista = await api(API) || [];
+        lista = await api(API) || [];
         $('tabla').innerHTML = lista.map(c => `
-            <tr>
+            <tr class="${c.anulada ? 'row-inactive' : ''}">
                 <td>#${c.id_compra}</td>
                 <td>${new Date(c.fecha).toLocaleString('es-AR')}</td>
                 <td>${esc(c.proveedor_nombre)}</td>
                 <td>${c.detalles.map(d => `${esc(d.insumo_nombre)} x${num(d.cantidad)} ($${num(d.precio_unitario)})`).join('<br>')}</td>
                 <td>$${num(c.total)}</td>
+                <td>${c.anulada ? '<span class="badge mal">Anulada</span>' : '<span class="badge ok">Vigente</span>'}</td>
+                <td class="actions">${c.anulada ? '—' : `
+                    <button type="button" class="btn-edit" onclick="editar(${c.id_compra})">Editar</button>
+                    <button type="button" class="btn-delete" onclick="eliminar(${c.id_compra})">Eliminar</button>`}
+                </td>
             </tr>`).join('');
     }
 
-    $('agregar').addEventListener('click', agregarLinea);
+    $('agregar').addEventListener('click', () => agregarLinea());
 
     $('form').addEventListener('submit', async e => {
         e.preventDefault();
         const datos = { proveedor: parseInt($('proveedor').value), detalles: leerLineas() };
-        if (await api(API, 'POST', datos)) {
-            avisar('Compra registrada y stock actualizado');
-            cargarOpciones();   // recarga los insumos con su stock/costo nuevo
+        const id = editando;
+        if (await api(id ? `${API}/${id}` : API, id ? 'PUT' : 'POST', datos)) {
+            avisar(id ? 'Compra actualizada y stock ajustado' : 'Compra registrada y stock actualizado');
+            editando = null;
+            salirDeEdicion();   // recarga los insumos con su stock/costo nuevo
             cargar();
         }
     });
+
+    $('btn-cancelar').addEventListener('click', salirDeEdicion);
 
     cargarOpciones();
     cargar();
 </script>
 <script src="{% static 'core/js/filtros.js' %}"></script>
 <script>
-    filtrarTabla('tabla', { placeholder: 'Buscar por N° de compra, proveedor o insumo...', fecha: 1, selectores: [{ columna: 2, etiqueta: 'Todos los proveedores' }] });
+    filtrarTabla('tabla', { placeholder: 'Buscar por N° de compra, proveedor o insumo...', fecha: 1, selectores: [{ columna: 2, etiqueta: 'Todos los proveedores' }, { columna: 5, etiqueta: 'Todos los estados' }] });
 </script>
 {% endblock %}
