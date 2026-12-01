@@ -15,7 +15,7 @@
     href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Lato:wght@300;400;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="{% static 'core/css/styles.css' %}?v=3" />
+  <link rel="stylesheet" href="{% static 'core/css/styles.css' %}?v=4" />
 </head>
 <body>
 
@@ -46,11 +46,6 @@
             <li class="nav-item"><a class="nav-link" href="#nosotros">Nosotros</a></li>
             <li class="nav-item"><a class="nav-link" href="#contacto">Turnos</a></li>
             <li class="nav-item"><a class="nav-link" href="{% url 'estado_vehiculo' %}">Estado vehículo</a></li>
-            <li class="nav-item">
-              <a class="nav-link" href="{% url 'crud_servicios' %}" style="border: 1px solid #BD201B; color: #FFFFFF !important;">
-                CRUD Servicios
-              </a>
-            </li>
           </ul>
         </div>
 
@@ -60,8 +55,41 @@
 
   <main>
 
-    <section id="inicio" class="hero" aria-label="Presentación">
-      <div class="hero-content">
+<section id="inicio" class="hero-carousel-container" aria-label="Presentación">
+      
+      <!-- Carrusel Bootstrap 5 con efecto Fade (Fundido cruzado) -->
+      <div id="carouselInicio" class="carousel slide carousel-fade h-100 w-100 position-absolute top-0 start-0" data-bs-ride="carousel" data-bs-interval="5000">
+        
+        <!-- Indicadores / Puntitos abajo -->
+        <div class="carousel-indicators">
+          <button type="button" data-bs-target="#carouselInicio" data-bs-slide-to="0" class="active" aria-current="true" aria-label="Diapositiva 1"></button>
+          <button type="button" data-bs-target="#carouselInicio" data-bs-slide-to="1" aria-label="Diapositiva 2"></button>
+          <button type="button" data-bs-target="#carouselInicio" data-bs-slide-to="2" aria-label="Diapositiva 3"></button>
+        </div>
+
+        <div class="carousel-inner h-100">
+          
+          <!-- Diapositiva 1 -->
+          <div class="carousel-item active h-100">
+            <div class="carousel-img-overlay" style="background-image: url('{% static 'core/img/carousel-1.jpg' %}');"></div>
+          </div>
+
+          <!-- Diapositiva 2 -->
+          <div class="carousel-item h-100">
+            <div class="carousel-img-overlay" style="background-image: url('{% static 'core/img/carousel-2.jpg' %}');"></div>
+          </div>
+
+          <!-- Diapositiva 3 -->
+          <div class="carousel-item h-100">
+            <div class="carousel-img-overlay" style="background-image: url('{% static 'core/img/carousel-3.jpg' %}');"></div>
+          </div>
+
+        </div>
+        
+      </div>
+
+      <!-- Contenido de texto superpuesto fijo en el centro -->
+      <div class="hero-content position-relative z-3">
         <p class="hero-eyebrow">Detailing &amp; Cuidado Automotriz Profesional</p>
         <h1 class="hero-title">Brillo extremo,<br/>detalle perfecto</h1>
         <p class="hero-subtitle">
@@ -70,6 +98,7 @@
         </p>
         <a href="#catalogo" class="btn-rojo">Ver servicios</a>
       </div>
+
     </section>
 
     <section id="catalogo" class="seccion-oscura-alt" aria-labelledby="titulo-catalogo">
@@ -103,7 +132,7 @@
           <h2 id="titulo-nosotros" class="titulo-seccion claro">Pasión por el detalle</h2>
           <p>
             En Rosario Estética Vehicular tratamos cada auto como si fuera propio.
-            Combinamos técnicas profesionales de detailing con productos importados de
+            Combinamos técnicas profesionales de detailing con productos de
             primera línea para proteger y realzar cada superficie.
           </p>
           <p>
@@ -114,7 +143,7 @@
           <ul class="lista-valores" aria-label="Nuestros valores">
             <li>Productos importados de pH neutro y máxima calidad</li>
             <li>Atención personalizada y diagnóstico previo de pintura</li>
-            <li>Más de 5 años de experiencia en estética automotriz</li>
+            <li>Más de 2 años de experiencia en estética automotriz</li>
           </ul>
         </div>
 
@@ -390,7 +419,7 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="{% static 'core/js/catalogo.js' %}"></script>
+  <script src="{% static 'core/js/catalogo.js' %}?v=2"></script>
   <script src="{% static 'core/js/formulario.js' %}?v=99"></script>
   <script src="{% static 'core/js/navegacion.js' %}"></script>
 </body>

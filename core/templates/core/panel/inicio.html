@@ -4,9 +4,9 @@
 
 {% block contenido %}
 <div class="resumen">
-    <div class="dato"><span>Turnos de hoy</span><strong data-contar="{{ turnos_hoy }}">{{ turnos_hoy }}</strong></div>
-    <div class="dato"><span>Cobrado hoy</span><strong data-contar="{{ cobrado_hoy|floatformat:0 }}" data-prefijo="$">${{ cobrado_hoy|floatformat:0 }}</strong></div>
-    <div class="dato"><span>Insumos con stock bajo</span><strong data-contar="{{ stock_bajo }}">{{ stock_bajo }}</strong></div>
+    <div class="dato"><span>Turnos de hoy</span><strong id="kpi-turnos-hoy" data-contar="{{ turnos_hoy }}">{{ turnos_hoy }}</strong></div>
+    <div class="dato"><span>Cobrado hoy</span><strong id="kpi-cobrado-hoy" data-contar="{{ cobrado_hoy|floatformat:0 }}" data-prefijo="$">${{ cobrado_hoy|floatformat:0 }}</strong></div>
+    <div class="dato"><span>Insumos con stock bajo</span><strong id="kpi-stock-bajo" data-contar="{{ stock_bajo }}">{{ stock_bajo }}</strong></div>
 </div>
 
 <p class="subtitulo">Accesos rápidos</p>
@@ -22,7 +22,22 @@
 
 {% block scripts %}
 <script>
-    // Los números del resumen se actualizan solos cada minuto.
-    autoRefrescar(() => location.reload(), 60);
+    async function actualizarResumenInicio() {
+        const datos = await api('/panel/?formato=json');
+        if (!datos) return;
+
+        document.getElementById('kpi-turnos-hoy').textContent =
+            Number(datos.turnos_hoy || 0).toLocaleString('es-AR');
+        document.getElementById('kpi-cobrado-hoy').textContent =
+            '$' + Math.round(Number(datos.cobrado_hoy || 0)).toLocaleString('es-AR');
+        document.getElementById('kpi-stock-bajo').textContent =
+            Number(datos.stock_bajo || 0).toLocaleString('es-AR');
+    }
+
+    autoRefrescar(actualizarResumenInicio, 10);
+    window.addEventListener('focus', actualizarResumenInicio);
+    window.addEventListener('pageshow', e => {
+        if (e.persisted) actualizarResumenInicio();
+    });
 </script>
 {% endblock %}

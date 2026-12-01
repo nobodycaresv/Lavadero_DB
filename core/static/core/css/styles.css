@@ -920,3 +920,128 @@ select:-webkit-autofill:focus {
     justify-content: space-between;
     gap: 0.65rem;
 }
+.producto-imagen {
+    width: 165px;
+    min-height: 145px;
+    flex-shrink: 0;
+    background-color: var(--negro-institucional);
+    border-right: 2px solid var(--rojo-rosario);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.producto-imagen img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+/* Contenedor principal de la presentación con Carrusel */
+.hero-carousel-container {
+    position: relative;
+    min-height: 100vh;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 100px 2rem 2rem;
+    border-bottom: 1px solid rgba(200, 200, 200, 0.15);
+    overflow: hidden;
+    background-color: var(--negro-institucional);
+}
+
+/* Capa de la imagen con overlay oscuro y gradiente radial para legibilidad */
+.carousel-img-overlay {
+    width: 100%;
+    height: 100%;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    position: relative;
+}
+
+/* Sombreado cruzado: oscurece el centro, abajo y las zonas de texto */
+.carousel-img-overlay::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: 
+        linear-gradient(180deg, 
+            rgba(0, 0, 0, 0.55) 0%, 
+            rgba(0, 0, 0, 0.8) 60%, 
+            rgba(0, 0, 0, 0.95) 100%
+        ),
+        radial-gradient(circle at center, 
+            rgba(31, 6, 5, 0.12) 0%, 
+            rgba(0, 0, 0, 0.85) 80%
+        );
+    z-index: 1;
+}
+
+/* Contenido de texto centrado fijo por encima de las imágenes */
+.hero-content {
+    max-width: 740px;
+    z-index: 10;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9);
+}
+
+.hero-eyebrow {
+    font-family: 'Oswald', sans-serif;
+    font-size: 0.9rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--rojo-rosario);
+    margin-bottom: 1rem;
+    font-weight: 600;
+}
+
+.hero-title {
+    font-family: 'Oswald', sans-serif;
+    font-size: 4.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    line-height: 1.08;
+    color: var(--blanco);
+    margin-bottom: 1.5rem;
+    animation: fadeSlideUp 0.9s ease both;
+}
+
+.hero-subtitle {
+    font-size: 1.12rem;
+    color: var(--gris-metalico);
+    max-width: 540px;
+    margin: 0 auto 2.5rem;
+    font-weight: 500;
+    animation: fadeSlideUp 0.9s 0.2s ease both;
+}
+
+/* Asegurar que los indicadores de Bootstrap se amolden a la paleta */
+.carousel-indicators [data-bs-target] {
+    background-color: var(--gris-metalico);
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: none;
+    opacity: 0.5;
+    margin: 0 5px;
+    transition: background-color 0.25s, transform 0.2s, opacity 0.25s;
+}
+
+.carousel-indicators .active {
+    background-color: var(--rojo-rosario) !important;
+    transform: scale(1.2);
+    opacity: 1;
+}
+
+@media (max-width: 768px) {
+    .hero-carousel-container {
+        min-height: 85vh;
+        padding-top: 120px;
+    }
+    .hero-title {
+        font-size: 2.8rem;
+    }
+}
