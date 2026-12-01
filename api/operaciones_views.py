@@ -1,4 +1,5 @@
 from django.db.models.deletion import ProtectedError
+from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -57,13 +58,33 @@ class OrdenTrabajoViewSet(viewsets.ModelViewSet):
     serializer_class = OrdenTrabajoSerializer
 
     def destroy(self, request, *args, **kwargs):
-        try:
-            return super().destroy(request, *args, **kwargs)
-        except ProtectedError:
+        return Response(
+            {"detail": "Las órdenes no se eliminan: usá la anulación con motivo."},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+
+    @action(detail=True, methods=["post"], url_path="anular")
+    def anular(self, request, pk=None):
+        orden = self.get_object()
+        if orden.anulada:
+            return Response({"detail": "Esta orden ya se encuentra anulada."}, status=status.HTTP_400_BAD_REQUEST)
+        motivo = (request.data.get("motivo_anulacion") or "").strip()
+        if len(motivo) < 5:
             return Response(
-                {"detail": "No se puede eliminar la orden porque tiene servicios o facturas asociadas."},
+                {"detail": "Ingresá un motivo de anulación de al menos 5 caracteres."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        factura = orden.facturas.filter(anulada=False).first()
+        if factura:
+            return Response(
+                {"detail": f"La orden tiene la factura {factura.numero_factura} vigente. Anulá primero la factura."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        orden.anulada = True
+        orden.motivo_anulacion = motivo[:255]
+        orden.fecha_anulacion = timezone.now()
+        orden.save(update_fields=["anulada", "motivo_anulacion", "fecha_anulacion"])
+        return Response(self.get_serializer(orden).data, status=status.HTTP_200_OK)
 
     @action(detail=False, methods=["get"])
     def estados(self, request):
@@ -83,6 +104,11 @@ class DetalleServicioViewSet(viewsets.ModelViewSet):
         return qs
 
     def destroy(self, request, *args, **kwargs):
+        if self.get_object().orden.anulada:
+            return Response(
+                {"detail": "La orden está anulada: no se pueden quitar servicios."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         try:
             return super().destroy(request, *args, **kwargs)
         except ProtectedError:

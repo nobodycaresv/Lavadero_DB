@@ -3,6 +3,7 @@ from email.mime.image import MIMEImage
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.db.models import Sum
+from django.utils import timezone
 from django.utils.html import escape
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
@@ -55,9 +56,43 @@ class FacturaViewSet(
     )
     serializer_class = FacturaSerializer
 
+    @action(detail=True, methods=["post"], url_path="anular")
+    def anular(self, request, pk=None):
+        factura = self.get_object()
+        if factura.anulada:
+            return Response(
+                {"detail": "Esta factura ya se encuentra anulada."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        motivo = (request.data.get("motivo_anulacion") or "").strip()
+        if len(motivo) < 5:
+            return Response(
+                {"detail": "Ingresá un motivo de anulación de al menos 5 caracteres para el respaldo lógico."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        pagos_vigentes = factura.pagos.filter(anulado=False)
+        if pagos_vigentes.exists():
+            return Response(
+                {"detail": "No se puede anular una factura que tiene pagos vigentes registrados."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        factura.anulada = True
+        factura.motivo_anulacion = motivo[:255]
+        factura.fecha_anulacion = timezone.now()
+        factura.save(update_fields=["anulada", "motivo_anulacion", "fecha_anulacion"])
+        return Response(self.get_serializer(factura).data, status=status.HTTP_200_OK)
+
     @action(detail=True, methods=["post"], url_path="enviar-email")
     def enviar_email(self, request, pk=None):
         factura = self.get_object()
+        if factura.anulada:
+            return Response(
+                {"detail": "No se puede enviar por correo una factura anulada."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         destino = (
             factura.convenio.empresa.email
             if factura.convenio and factura.convenio.empresa
@@ -176,7 +211,7 @@ class OrdenOpcionesViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
             "ficha_tecnica__turno__servicio",
             "estado",
         )
-        .all()
+        .filter(anulada=False)
         .order_by("-id_orden")
     )
 
@@ -195,7 +230,7 @@ class OrdenOpcionesViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
                     "servicio": turno.servicio.nombre_servicio,
                     "estado": str(o.estado),
                     "total_sugerido": float(total_sugerido or Decimal("0.00")),
-                    "ya_facturada": o.facturas.exists(),
+                    "ya_facturada": o.facturas.filter(anulada=False).exists(),
                 }
             )
         return Response(data)

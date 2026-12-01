@@ -11,6 +11,9 @@ class Factura(models.Model):
     fecha_emision = models.DateField()
     enviada_por_email = models.BooleanField(default=False)
     total = models.DecimalField(max_digits=10, decimal_places=2)
+    anulada = models.BooleanField(default=False)
+    motivo_anulacion = models.CharField(max_length=255, blank=True, default="")
+    fecha_anulacion = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return self.numero_factura
@@ -25,6 +28,9 @@ class Pago(models.Model):
     fecha_hora = models.DateTimeField()
     concepto = models.CharField(max_length=100, blank=True)
     pago_adelanto = models.BooleanField(default=False)
+    anulado = models.BooleanField(default=False)
+    motivo_anulacion = models.CharField(max_length=255, blank=True, default="")
+    fecha_anulacion = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return f"Pago #{self.id_pago}"

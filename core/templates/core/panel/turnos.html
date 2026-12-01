@@ -865,5 +865,14 @@
         await cargarLimitesYDisponibilidad();
         await cargar();
     })();
+
+    // Los turnos pedidos desde la web pública aparecen solos.
+    autoRefrescar(async () => {
+        const nuevos = await api(API);
+        if (!nuevos) return;
+        lista = nuevos;
+        renderPendientes();
+        renderHistorial();
+    }, 30);
 </script>
 {% endblock %}

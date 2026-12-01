@@ -8,6 +8,7 @@ urlpatterns = [
     path("api/", include("api.urls")),
     path("", core_views.home, name="home"),
     path("login/", core_views.login_view, name="login"),
+    path("estado/", core_views.estado_vehiculo, name="estado_vehiculo"),
     path("logout/", core_views.logout_view, name="logout"),
 
     # Link viejo del home: redirige al panel

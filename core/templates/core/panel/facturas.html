@@ -46,12 +46,28 @@
                 <th>Cliente</th>
                 <th>Modalidad / Convenio</th>
                 <th>Total</th>
+                <th>Estado</th>
                 <th>Email</th>
                 <th>Acciones</th>
             </tr>
         </thead>
         <tbody id="tabla-facturas"></tbody>
     </table>
+</div>
+
+<div id="modal-anular-factura" style="position:fixed;inset:0;background:rgba(5,5,8,0.78);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:1rem;z-index:1000;" aria-hidden="true">
+    <div class="tarjeta" style="width:100%;max-width:440px;margin:0;border:1px solid #26262e;border-top:4px solid #e53935;box-shadow:0 24px 60px rgba(0,0,0,0.75);">
+        <h3 id="modal-anular-titulo" style="margin-top:0;">Anular factura (baja lógica)</h3>
+        <p id="modal-anular-subtitulo" style="color:#c8c8c8;margin:0.35rem 0 1rem;font-size:0.92rem;line-height:1.45;"></p>
+        <div class="campo" style="margin-bottom:1.25rem;">
+            <label for="input-motivo-anulacion">Motivo de anulación (obligatorio)</label>
+            <input type="text" id="input-motivo-anulacion" maxlength="255" placeholder="Ej: Error en el importe o cambio de convenio" style="width:100%;">
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:0.6rem;">
+            <button type="button" id="btn-cerrar-modal-anular" class="btn-edit">Cancelar</button>
+            <button type="button" id="btn-confirmar-modal-anular" class="btn-delete">Confirmar anulación</button>
+        </div>
+    </div>
 </div>
 {% endblock %}
 
@@ -110,19 +126,25 @@
         convenios = resConv || [];
 
         $('tabla-facturas').innerHTML = facturas.map(f => `
-            <tr>
+            <tr class="${f.anulada ? 'row-inactive' : ''}">
                 <td><strong>${f.numero_factura}</strong></td>
                 <td>${f.fecha_emision}</td>
                 <td>#${f.orden}</td>
                 <td>${f.cliente_nombre}</td>
                 <td>${f.convenio_detalle}</td>
                 <td>$${Number(f.total).toFixed(2)}</td>
+                <td>${f.anulada
+                    ? `<span class="badge mal" title="Motivo: ${f.motivo_anulacion || '-'}">Anulada</span><div style="font-size:0.78rem;color:#fca5a5;margin-top:4px;">${f.motivo_anulacion || ''}</div>`
+                    : '<span class="badge ok">Vigente</span>'}</td>
                 <td>${f.enviada_por_email ? 'Enviada (' + (f.email_destino || 'OK') + ')' : 'Pendiente'}</td>
                 <td class="actions">
-                    <button class="btn-edit" onclick="editarFactura(${f.id_factura})">Editar</button>
-                    <button class="btn-activate" onclick="enviarEmail(${f.id_factura})">
-                        ${f.enviada_por_email ? 'Reenviar mail' : 'Enviar mail'}
-                    </button>
+                    ${f.anulada ? '<span style="color:#9a9aa5;font-size:0.85rem;">Respaldo histórico</span>' : `
+                        <button class="btn-edit" onclick="editarFactura(${f.id_factura})">Editar</button>
+                        <button class="btn-activate" onclick="enviarEmail(${f.id_factura})">
+                            ${f.enviada_por_email ? 'Reenviar mail' : 'Enviar mail'}
+                        </button>
+                        <button type="button" class="btn-delete" onclick="abrirModalAnular(${f.id_factura})">Anular</button>
+                    `}
                 </td>
             </tr>`).join('');
 
@@ -152,6 +174,44 @@
         $('f-cancelar').style.display = 'none';
         refrescarSelects();
     }
+
+    let facturaAnularId = null;
+
+    function abrirModalAnular(id) {
+        const f = facturas.find(x => x.id_factura === id);
+        if (!f || f.anulada) return;
+        facturaAnularId = id;
+        $('modal-anular-titulo').textContent = `Anular factura ${f.numero_factura}`;
+        $('modal-anular-subtitulo').textContent = `El comprobante quedará guardado como respaldo histórico con estado Anulada y la Orden #${f.orden} quedará liberada para volver a facturarse.`;
+        $('input-motivo-anulacion').value = '';
+        $('modal-anular-factura').style.display = 'flex';
+        $('modal-anular-factura').setAttribute('aria-hidden', 'false');
+    }
+
+    function cerrarModalAnular() {
+        facturaAnularId = null;
+        $('modal-anular-factura').style.display = 'none';
+        $('modal-anular-factura').setAttribute('aria-hidden', 'true');
+    }
+
+    $('btn-cerrar-modal-anular').addEventListener('click', cerrarModalAnular);
+    $('modal-anular-factura').addEventListener('click', e => {
+        if (e.target === $('modal-anular-factura')) cerrarModalAnular();
+    });
+
+    $('btn-confirmar-modal-anular').addEventListener('click', async () => {
+        if (!facturaAnularId) return;
+        const motivo = $('input-motivo-anulacion').value.trim();
+        if (motivo.length < 5) {
+            return avisar('Ingresá un motivo de anulación (mínimo 5 caracteres).', 'error');
+        }
+        const res = await api(`${API_FAC}/${facturaAnularId}/anular`, 'POST', { motivo_anulacion: motivo });
+        if (res) {
+            cerrarModalAnular();
+            avisar('Factura anulada con respaldo lógico');
+            cargarTodo();
+        }
+    });
 
     async function enviarEmail(id) {
         const f = facturas.find(x => x.id_factura === id);
@@ -198,6 +258,6 @@
 </script>
 <script src="{% static 'core/js/filtros.js' %}"></script>
 <script>
-    filtrarTabla('tabla-facturas', { placeholder: 'Buscar por N° de factura, orden, cliente o convenio...', fecha: 1, selectores: [{ columna: 6, etiqueta: 'Enviadas y pendientes', opciones: [['Enviadas por mail', 'enviada'], ['Pendientes de envío', 'pendiente']] }] });
+    filtrarTabla('tabla-facturas', { placeholder: 'Buscar por N° de factura, orden, cliente o convenio...', fecha: 1, selectores: [{ columna: 6, etiqueta: 'Vigentes y anuladas', opciones: [['Vigentes', 'vigente'], ['Anuladas', 'anulada']] }, { columna: 7, etiqueta: 'Enviadas y pendientes', opciones: [['Enviadas por mail', 'enviada'], ['Pendientes de envío', 'pendiente']] }] });
 </script>
 {% endblock %}

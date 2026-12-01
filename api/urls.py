@@ -3,6 +3,7 @@ from rest_framework.routers import DefaultRouter
 
 from .operaciones_views import DetalleServicioViewSet, FichaTecnicaViewSet, OrdenTrabajoViewSet
 from .turno_views import TurnoViewSet
+from .estado_vehiculo_view import EstadoVehiculoAPIView
 from .views import (
     EmpleadoViewSet,
     EstadoAPIView,
@@ -37,6 +38,7 @@ router.register("facturas-ordenes", OrdenOpcionesViewSet, basename="factura-orde
 
 urlpatterns = [
     path("estado/", EstadoAPIView.as_view(), name="api-estado"),
+    path("estado-vehiculo", EstadoVehiculoAPIView.as_view(), name="api-estado-vehiculo"),
     path("", include(router.urls)),
     path("", include("api.rutas_clientes")),
     path("", include("api.rutas_insumos")),

@@ -62,3 +62,7 @@ def login_view(request):
 def logout_view(request):
     logout(request)
     return redirect("login")
+
+def estado_vehiculo(request):
+    patente_inicial = (request.GET.get("patente") or "").strip().upper()
+    return render(request, "core/estado_vehiculo.html", {"patente_inicial": patente_inicial})

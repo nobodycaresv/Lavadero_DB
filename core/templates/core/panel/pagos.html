@@ -68,6 +68,7 @@
                 <th>Fecha y hora</th>
                 <th>Concepto</th>
                 <th>Adelanto</th>
+                <th>Condición</th>
                 <th>Acciones</th>
             </tr>
         </thead>
@@ -97,7 +98,8 @@
         return new Date(fecha.getTime() - offsetMs).toISOString().slice(0, 16);
     }
 
-    function actualizarRecuento(pagos) {
+    function actualizarRecuento(todos) {
+        const pagos = todos.filter(p => !p.anulado);  // los anulados no suman
         const cantidad = pagos.length;
         const total = pagos.reduce((acc, p) => acc + (parseFloat(p.monto) || 0), 0);
         const adelantos = pagos
@@ -123,6 +125,7 @@
         facturasMap = {};
         $('factura').innerHTML = '<option value="">Seleccionar factura...</option>';
         listaFacturas.forEach(f => {
+            if (f.anulada) { facturasMap[f.id_factura ?? f.id] = f.numero_factura; return; }
             const id = f.id_factura ?? f.id;
             const etiqueta = f.numero_factura || `Factura #${id}`;
             facturasMap[id] = etiqueta;
@@ -140,7 +143,7 @@
 
         estadosMap = {};
         $('estado').innerHTML = '<option value="">Seleccionar estado...</option>';
-        listaEstados.forEach(e => {
+        listaEstados.filter(e => !e.tipo || e.tipo === 'pago').forEach(e => {
             const id = e.id_estado ?? e.id;
             const etiqueta = e.nombre || e.nombre_estado || `Estado #${id}`;
             estadosMap[id] = etiqueta;
@@ -150,7 +153,12 @@
 
     async function cargar() {
         await cargarCatalogos();
+        await cargarPagos();
+    }
+
+    async function cargarPagos() {
         const data = await api(API_PAGOS);
+        if (data === null || data === undefined) return;
         lista = (Array.isArray(data) ? data : (data?.results || []))
             .sort((a, b) => (b.id_pago ?? b.id) - (a.id_pago ?? a.id));
 
@@ -158,13 +166,13 @@
 
         $('tabla').innerHTML = lista.map(p => {
             const id = p.id_pago ?? p.id;
-            const activo = p.activo !== undefined ? Boolean(p.activo) : true;
             const facturaTexto = facturasMap[p.factura] || p.factura_numero || `#${p.factura}`;
             const medioTexto = mediosMap[p.medio_pago] || p.medio_pago_nombre || `#${p.medio_pago}`;
             const estadoTexto = estadosMap[p.estado] || p.estado_nombre || `#${p.estado}`;
+            const motivo = String(p.motivo_anulacion || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
             return `
-                <tr class="${activo ? '' : 'row-inactive'}">
+                <tr class="${p.anulado ? 'row-anulada' : ''}">
                     <td>${id}</td>
                     <td>${facturaTexto}</td>
                     <td>${medioTexto}</td>
@@ -173,12 +181,14 @@
                     <td>${p.fecha_hora ? new Date(p.fecha_hora).toLocaleString('es-AR') : ''}</td>
                     <td>${p.concepto || '-'}</td>
                     <td>${p.pago_adelanto ? 'Sí' : 'No'}</td>
+                    <td>${p.anulado
+                        ? `<span class="badge mal" title="Motivo: ${motivo}">Anulado</span><div style="font-size:0.78rem;color:#fca5a5;margin-top:4px;">${motivo}</div>`
+                        : '<span class="badge ok">Vigente</span>'}</td>
                     <td class="actions">
-                        <button type="button" class="btn-edit" onclick="editar(${id})">Editar</button>
-                        ${p.activo !== undefined
-                            ? `<button type="button" class="${activo ? 'btn-delete' : 'btn-activate'}" onclick="cambiarActivo(${id})">${activo ? 'Desactivar' : 'Activar'}</button>`
-                            : `<button type="button" class="btn-delete" onclick="eliminarPago(${id})">Eliminar</button>`
-                        }
+                        ${p.anulado
+                            ? '<span style="color:#9a9aa5;font-size:0.85rem;">Respaldo histórico</span>'
+                            : `<button type="button" class="btn-edit" onclick="editar(${id})">Editar</button>
+                               <button type="button" class="btn-delete" onclick="anularPago(${id})">Anular</button>`}
                     </td>
                 </tr>`;
         }).join('');
@@ -202,23 +212,16 @@
         $('pago_adelanto').checked = Boolean(p.pago_adelanto);
     }
 
-    async function cambiarActivo(id) {
-        const p = lista.find(x => (x.id_pago ?? x.id) === id);
-        if (!p) return;
-        const nuevoEstado = !Boolean(p.activo);
-        const ok = nuevoEstado
-            ? await confirmarAccion('Activar pago', '¿Querés volver a activar este registro de pago?', 'Activar', 'activar')
-            : await confirmarAccion('Desactivar pago', '¿Querés desactivar este pago del listado?', 'Desactivar', 'eliminar');
-        if (ok && await api(`${API_PAGOS}/${id}`, 'PATCH', { activo: nuevoEstado })) {
-            avisar('Estado del pago actualizado');
-            cargar();
-        }
-    }
-
-    async function eliminarPago(id) {
-        const ok = await confirmarAccion('Eliminar pago', '¿Seguro que querés eliminar este registro de pago?', 'Eliminar', 'eliminar');
-        if (ok && await api(`${API_PAGOS}/${id}`, 'DELETE')) {
-            avisar('Pago eliminado');
+    async function anularPago(id) {
+        const motivo = await pedirMotivo(
+            `Anular pago #${id}`,
+            'El pago queda guardado como respaldo histórico y deja de sumar en el saldo de la factura.',
+            'Anular pago'
+        );
+        if (!motivo) return;
+        if (await api(`${API_PAGOS}/${id}/anular`, 'POST', { motivo_anulacion: motivo })) {
+            avisar('Pago anulado con respaldo histórico');
+            limpiarFormulario();
             cargar();
         }
     }
@@ -243,13 +246,6 @@
             pago_adelanto: $('pago_adelanto').checked
         };
 
-        if (id) {
-            const actual = lista.find(x => (x.id_pago ?? x.id) == id);
-            if (actual && actual.activo !== undefined) {
-                datos.activo = actual.activo;
-            }
-        }
-
         if (await api(id ? `${API_PAGOS}/${id}` : API_PAGOS, id ? 'PUT' : 'POST', datos)) {
             limpiarFormulario();
             avisar(id ? 'Pago actualizado' : 'Pago registrado');
@@ -258,9 +254,12 @@
     });
 
     cargar();
+
+    // Se actualiza sola la lista de pagos (no toca el formulario)
+    autoRefrescar(cargarPagos, 45);
 </script>
 <script src="{% static 'core/js/filtros.js' %}"></script>
 <script>
-    filtrarTabla('tabla', { placeholder: 'Buscar por factura, concepto o monto...', fecha: 5, selectores: [{ columna: 3, etiqueta: 'Todos los estados' }, { columna: 2, etiqueta: 'Todos los medios de pago' }] });
+    filtrarTabla('tabla', { placeholder: 'Buscar por factura, concepto o monto...', fecha: 5, selectores: [{ columna: 3, etiqueta: 'Todos los estados' }, { columna: 2, etiqueta: 'Todos los medios de pago' }, { columna: 8, etiqueta: 'Vigentes y anulados' }] });
 </script>
 {% endblock %}

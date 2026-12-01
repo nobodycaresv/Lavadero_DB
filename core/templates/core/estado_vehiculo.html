@@ -1,0 +1,393 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Estado de tu vehículo — Rosario Estética Vehicular</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Lato:wght@300;400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{% static 'core/css/styles.css' %}?v=3" />
+  <style>
+    body {
+      background-color: #09090c;
+      color: #f5f5f7;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .estado-main {
+      flex: 1;
+      padding: 110px 0 64px;
+    }
+    .estado-card {
+      background: linear-gradient(180deg, #15151b 0%, #101015 100%);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-top: 4px solid #bd201b;
+      border-radius: 14px;
+      padding: 28px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+    .buscador-patente {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+    }
+    .input-patente {
+      flex: 1;
+      min-width: 220px;
+      background: #0c0c10;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+    .input-patente:focus {
+      outline: none;
+      border-color: #e53935;
+      box-shadow: 0 0 0 3px rgba(229, 57, 53, 0.25);
+    }
+    .timeline-pasos {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin: 24px 0;
+    }
+    @media (max-width: 768px) {
+      .timeline-pasos {
+        grid-template-columns: 1fr;
+      }
+    }
+    .paso-item {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 16px;
+      position: relative;
+    }
+    .paso-item.completado {
+      border-color: rgba(34, 197, 94, 0.45);
+      background: rgba(34, 197, 94, 0.07);
+    }
+    .paso-item.activo {
+      border-color: #e53935;
+      background: rgba(229, 57, 53, 0.12);
+      box-shadow: 0 0 24px rgba(229, 57, 53, 0.18);
+    }
+    .paso-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      font-weight: 700;
+      font-size: 0.85rem;
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      margin-bottom: 10px;
+    }
+    .paso-item.completado .paso-num {
+      background: #16a34a;
+    }
+    .paso-item.activo .paso-num {
+      background: #dc2626;
+    }
+    .qr-box {
+      background: #ffffff;
+      padding: 12px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 148px;
+      min-height: 148px;
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .meta-box {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .meta-box small {
+      display: block;
+      color: #9ca3af;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+    .meta-box strong {
+      font-size: 1rem;
+      color: #ffffff;
+    }
+    #resultados { margin-top: 1.5rem; }
+    .res-card { border: 1px solid rgba(255,255,255,.08); border-radius: 12px; padding: 20px; margin-bottom: 18px; background: rgba(255,255,255,.02); }
+    .res-card .res-patente { letter-spacing: .12em; }
+    .turno-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+    .turno-chip { background: transparent; color: #d7d7dd; border: 1px solid rgba(255,255,255,.2); border-radius: 999px; padding: 5px 12px; font-size: .85rem; cursor: pointer; }
+    .turno-chip.activo { background: #bd201b; border-color: #bd201b; color: #fff; }
+    .turno-chip.cancelado { text-decoration: line-through; opacity: .7; }
+    .punto-vivo { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #34c77b; margin-right: 6px; animation: latido 1.6s ease-in-out infinite; }
+    .punto-vivo.pausa { background: #f5a524; animation: none; }
+    @keyframes latido { 0%,100% { opacity: 1 } 50% { opacity: .3 } }
+  </style>
+</head>
+<body>
+  <header class="site-header" id="site-header">
+    <nav class="navbar navbar-expand-md" aria-label="Navegación principal">
+      <div class="container">
+        <a class="navbar-brand" href="{% url 'home' %}">
+          <img src="{% static 'core/img/logo.jpg' %}" alt="Logo de Rosario Estética Vehicular" height="54" />
+        </a>
+        <div class="ms-auto d-flex gap-3 align-items-center">
+          <a class="nav-link text-white" href="{% url 'home' %}">Inicio</a>
+          <a class="nav-link text-white" href="{% url 'home' %}#contacto">Reservar turno</a>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <main class="estado-main">
+    <div class="container" style="max-width: 900px;">
+      <div class="estado-card">
+        <p class="hero-eyebrow mb-1">Seguimiento en vivo</p>
+        <h1 class="titulo-seccion claro mb-2" style="font-size: 2rem;">Estado de tu vehículo</h1>
+        <p class="text-secondary mb-0">Ingresá la patente de tu vehículo para consultar en qué etapa del taller se encuentra. Si tenés más de un vehículo, escribilas separadas por coma. La página se actualiza sola.</p>
+
+        <form id="form-patente" class="buscador-patente" novalidate>
+          <input
+            type="text"
+            id="input-patente"
+            class="input-patente"
+            placeholder="EJ: AB123CD  (o varias: AB123CD, XY987ZW)"
+            maxlength="60"
+            value="{{ patente_inicial }}"
+            autocomplete="off"
+          />
+          <button type="submit" class="btn-rojo">Consultar estado</button>
+        </form>
+
+        <div id="mensaje-estado" class="alert alert-danger mt-3 d-none" role="alert"></div>
+
+        <div id="resultados" class="mt-4"></div>
+
+        <div id="compartir" class="d-none mt-4 pt-3 border-top border-secondary border-opacity-25 d-flex flex-wrap justify-content-between align-items-center gap-3">
+          <div class="small text-secondary" id="estado-actualizacion" aria-live="polite"></div>
+          <div class="text-md-end">
+            <div class="qr-box" id="qr-contenedor" aria-label="Código QR de seguimiento"></div>
+            <div class="mt-2">
+              <a id="enlace-compartir" href="#" class="small text-decoration-underline text-light">Copiar / abrir enlace directo</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script>
+    const REFRESCO_SEGUNDOS = 30;
+    const MAX_PATENTES = 5;
+
+    const formPatente = document.getElementById('form-patente');
+    const inputPatente = document.getElementById('input-patente');
+    const msgBox = document.getElementById('mensaje-estado');
+    const resultados = document.getElementById('resultados');
+    const compartir = document.getElementById('compartir');
+
+    let patentesActivas = [];
+    let seleccion = {};          // patente -> clave del turno elegido por el usuario
+    let ultimosDatos = {};       // patente -> última respuesta válida
+    let pausaHasta = 0;          // si el servidor pide esperar (límite de consultas)
+    let consultando = false;
+
+    const esc = t => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const limpiar = t => String(t || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+
+    function parsearPatentes(texto) {
+        const lista = String(texto || '').split(/[\s,;]+/).map(limpiar).filter(Boolean);
+        return [...new Set(lista)].slice(0, MAX_PATENTES);
+    }
+
+    function mostrarError(texto) {
+        msgBox.textContent = texto;
+        msgBox.classList.toggle('d-none', !texto);
+    }
+
+    function renderQR(urlDestino) {
+      const cont = document.getElementById('qr-contenedor');
+      cont.innerHTML = '';
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(cont, { text: urlDestino, width: 124, height: 124, colorDark: '#09090c', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+      } else {
+        const img = document.createElement('img');
+        img.src = `https://api.qrserver.com/v1/create-qr-code/?size=124x124&data=${encodeURIComponent(urlDestino)}`;
+        img.alt = 'QR de seguimiento';
+        img.width = 124; img.height = 124;
+        cont.appendChild(img);
+      }
+    }
+
+    const claveTurno = t => `${t.fecha}|${t.hora}`;
+
+    function etiquetaChip(t) {
+        const hoy = new Date().toISOString().slice(0, 10);
+        const [y, m, d] = t.fecha.split('-');
+        const dia = t.fecha === hoy ? 'Hoy' : `${d}/${m}`;
+        return `${dia} ${t.hora} · ${t.servicio || 'Turno'}`;
+    }
+
+    function tarjeta(patente, data) {
+        if (!data || data.error) {
+            return `<div class="res-card"><h2 class="h5 text-white res-patente mb-2">${esc(patente)}</h2>
+                    <p class="text-secondary mb-0">${esc(data ? data.error : 'Sin datos.')}</p></div>`;
+        }
+        const turnos = data.turnos && data.turnos.length ? data.turnos : [data];
+        const elegida = seleccion[patente];
+        const t = turnos.find(x => claveTurno(x) === elegida) || turnos.find(x => x.principal) || turnos[0];
+
+        const chips = turnos.length > 1 ? `
+            <p class="small text-secondary mb-1">Este vehículo tiene ${turnos.length} turnos recientes. Elegí cuál ver:</p>
+            <div class="turno-chips">${turnos.map(x => `
+                <button type="button" class="turno-chip ${claveTurno(x) === claveTurno(t) ? 'activo' : ''} ${x.cancelado ? 'cancelado' : ''}"
+                        data-patente="${esc(patente)}" data-clave="${esc(claveTurno(x))}">${esc(etiquetaChip(x))}</button>`).join('')}
+            </div>` : '';
+
+        const pasos = (t.pasos || []).map(p => {
+            const clases = ['paso-item'];
+            if (p.activo) clases.push('activo'); else if (p.completado) clases.push('completado');
+            return `<div class="${clases.join(' ')}"><div class="paso-num">${p.paso}</div>
+                    <div class="fw-bold text-white">${esc(p.titulo)}</div>
+                    <div class="small text-secondary mt-1">${esc(p.subtitulo || '')}</div></div>`;
+        }).join('');
+
+        return `<div class="res-card">
+            ${chips}
+            <div class="pb-3 border-bottom border-secondary border-opacity-25">
+              <span class="badge bg-danger mb-2">${esc(t.estado_badge)}</span>
+              <h2 class="h4 text-white mb-1">${esc(t.etapa_titulo)}</h2>
+              <p class="text-secondary mb-0">${esc(t.etapa_descripcion)}</p>
+            </div>
+            <div class="meta-grid">
+              <div class="meta-box"><small>Patente</small><strong>${esc(t.patente)}</strong></div>
+              <div class="meta-box"><small>Vehículo</small><strong>${esc(t.vehiculo)}</strong></div>
+              <div class="meta-box"><small>Servicio</small><strong>${esc(t.servicio || '-')}</strong></div>
+              <div class="meta-box"><small>Turno</small><strong>${esc(`${t.fecha} ${t.hora}`.trim())}</strong></div>
+            </div>
+            <div class="timeline-pasos">${pasos}</div>
+          </div>`;
+    }
+
+    function dibujar() {
+        resultados.innerHTML = patentesActivas.map(p => tarjeta(p, ultimosDatos[p])).join('');
+        const hayDatos = patentesActivas.length > 0;
+        compartir.classList.toggle('d-none', !hayDatos);
+        if (hayDatos) {
+            const lista = patentesActivas.join(',');
+            const urlDirecta = `${window.location.origin}${window.location.pathname}?patente=${encodeURIComponent(lista)}`;
+            const enlace = document.getElementById('enlace-compartir');
+            enlace.href = urlDirecta;
+            enlace.textContent = `Enlace directo: ?patente=${lista}`;
+            window.history.replaceState({}, '', `?patente=${encodeURIComponent(lista)}`);
+            if (compartir.dataset.url !== urlDirecta) { compartir.dataset.url = urlDirecta; renderQR(urlDirecta); }
+        }
+    }
+
+    resultados.addEventListener('click', e => {
+        const b = e.target.closest('.turno-chip');
+        if (!b) return;
+        seleccion[b.dataset.patente] = b.dataset.clave;
+        dibujar();
+    });
+
+    function estadoActualizacion(texto, pausa = false) {
+        document.getElementById('estado-actualizacion').innerHTML =
+            `<span class="punto-vivo ${pausa ? 'pausa' : ''}"></span>${esc(texto)}`;
+    }
+
+    async function consultarUna(patente) {
+        const resp = await fetch(`/api/estado-vehiculo?patente=${encodeURIComponent(patente)}`);
+        let payload = {};
+        try { payload = await resp.json(); } catch (_) { /* respuesta sin JSON */ }
+        if (resp.status === 429) {
+            const espera = parseInt(resp.headers.get('Retry-After') || '60', 10);
+            return { limite: true, espera, error: payload.detail };
+        }
+        if (!resp.ok || !payload.encontrado) {
+            return { error: payload.detail || 'No se encontraron registros para esa patente.' };
+        }
+        return payload;
+    }
+
+    async function actualizar({ silencioso = false } = {}) {
+        if (consultando || !patentesActivas.length) return;
+        if (Date.now() < pausaHasta) return;
+        consultando = true;
+        let huboError = false;
+        try {
+            for (const p of patentesActivas) {
+                const r = await consultarUna(p);
+                if (r.limite) {
+                    pausaHasta = Date.now() + Math.max(r.espera, 30) * 1000;
+                    estadoActualizacion('Hiciste muchas consultas. Se reanuda solo en unos instantes.', true);
+                    mostrarError(r.error || '');
+                    return;
+                }
+                if (r.error && silencioso && ultimosDatos[p] && !ultimosDatos[p].error && /No se pudo/.test(r.error)) continue;
+                ultimosDatos[p] = r;
+                if (r.error) huboError = true;
+            }
+            mostrarError('');
+            dibujar();
+            const hora = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            estadoActualizacion(`Actualizado ${hora} · se actualiza solo cada ${REFRESCO_SEGUNDOS} s`);
+        } catch (err) {
+            if (silencioso) estadoActualizacion('Sin conexión. Reintentando…', true);
+            else mostrarError('No se pudo consultar el estado en este momento.');
+        } finally {
+            consultando = false;
+        }
+    }
+
+    async function consultar(texto) {
+        patentesActivas = parsearPatentes(texto);
+        inputPatente.value = patentesActivas.join(', ');
+        ultimosDatos = {};
+        pausaHasta = 0;
+        if (!patentesActivas.length) {
+            resultados.innerHTML = '';
+            compartir.classList.add('d-none');
+            return mostrarError('Ingresá una patente para consultar el estado.');
+        }
+        mostrarError('');
+        await actualizar();
+    }
+
+    inputPatente.addEventListener('input', e => {
+      e.target.value = e.target.value.replace(/[^A-Za-z0-9, ]/g, '').toUpperCase();
+    });
+
+    formPatente.addEventListener('submit', e => {
+      e.preventDefault();
+      consultar(inputPatente.value);
+    });
+
+    // Refresco automático: solo con la pestaña visible.
+    setInterval(() => { if (!document.hidden) actualizar({ silencioso: true }); }, REFRESCO_SEGUNDOS * 1000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) actualizar({ silencioso: true }); });
+
+    if (inputPatente.value.trim()) consultar(inputPatente.value.trim());
+  </script>
+</body>
+</html>

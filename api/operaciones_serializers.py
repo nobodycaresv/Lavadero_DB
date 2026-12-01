@@ -120,6 +120,8 @@ class DetalleServicioSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         orden = attrs.get("orden") or (self.instance.orden if self.instance else None)
+        if orden and orden.anulada:
+            raise serializers.ValidationError("La orden está anulada: no se pueden agregar ni modificar servicios.")
         hora_fin = attrs.get("hora_fin", self.instance.hora_fin if self.instance else None)
         if orden and hora_fin and hora_fin < orden.hora_inicio:
             raise serializers.ValidationError(
@@ -134,6 +136,28 @@ class OrdenTrabajoSerializer(serializers.ModelSerializer):
     cantidad_servicios = serializers.SerializerMethodField()
     total = serializers.SerializerMethodField()
 
+    turno_servicio_id = serializers.SerializerMethodField()
+    turno_servicio_nombre = serializers.SerializerMethodField()
+    turno_servicio_precio = serializers.SerializerMethodField()
+    ficha_empleado_id = serializers.SerializerMethodField()
+
+    def get_turno_servicio_id(self, obj):
+        turno = getattr(obj.ficha_tecnica, "turno", None)
+        return turno.servicio_id if turno else None
+
+    def get_turno_servicio_nombre(self, obj):
+        turno = getattr(obj.ficha_tecnica, "turno", None)
+        return turno.servicio.nombre_servicio if (turno and turno.servicio) else ""
+
+    def get_turno_servicio_precio(self, obj):
+        turno = getattr(obj.ficha_tecnica, "turno", None)
+        if turno and turno.servicio and turno.servicio.precio is not None:
+            return float(turno.servicio.precio)
+        return None
+
+    def get_ficha_empleado_id(self, obj):
+        return obj.ficha_tecnica.empleado_id if obj.ficha_tecnica else None
+
     class Meta:
         model = OrdenTrabajo
         fields = [
@@ -145,8 +169,28 @@ class OrdenTrabajoSerializer(serializers.ModelSerializer):
             "hora_inicio",
             "cantidad_servicios",
             "total",
+            "turno_servicio_id",
+            "turno_servicio_nombre",
+            "turno_servicio_precio",
+            "ficha_empleado_id",
+            "anulada",
+            "motivo_anulacion",
+            "fecha_anulacion",
         ]
-        read_only_fields = ["id_orden", "ficha_texto", "estado_nombre", "cantidad_servicios", "total"]
+        read_only_fields = [
+            "id_orden",
+            "ficha_texto",
+            "estado_nombre",
+            "cantidad_servicios",
+            "total",
+            "turno_servicio_id",
+            "turno_servicio_nombre",
+            "turno_servicio_precio",
+            "ficha_empleado_id",
+            "anulada",
+            "motivo_anulacion",
+            "fecha_anulacion",
+        ]
 
     def get_ficha_texto(self, obj):
         return f"Ficha #{obj.ficha_tecnica_id} - {obj.ficha_tecnica.turno}"
@@ -171,6 +215,8 @@ class OrdenTrabajoSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
+        if self.instance and self.instance.anulada:
+            raise serializers.ValidationError("Una orden anulada no se puede modificar ni cambiar de estado.")
         ficha = attrs.get("ficha_tecnica") or (self.instance.ficha_tecnica if self.instance else None)
         hora_inicio = attrs.get("hora_inicio") or (self.instance.hora_inicio if self.instance else None)
         if ficha and hora_inicio:

@@ -1,3 +1,4 @@
+from django.utils import timezone
 from rest_framework import filters, mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny
@@ -61,11 +62,29 @@ class PagoViewSet(
     mixins.RetrieveModelMixin,
     mixins.CreateModelMixin,
     mixins.UpdateModelMixin,
-    mixins.DestroyModelMixin,
     viewsets.GenericViewSet,
 ):
+    """Los pagos no se borran: se anulan con motivo y quedan como respaldo."""
+
     queryset = Pago.objects.all().order_by("-id_pago")
     serializer_class = PagoSerializer
+
+    @action(detail=True, methods=["post"], url_path="anular")
+    def anular(self, request, pk=None):
+        pago = self.get_object()
+        if pago.anulado:
+            return Response({"detail": "Este pago ya se encuentra anulado."}, status=status.HTTP_400_BAD_REQUEST)
+        motivo = (request.data.get("motivo_anulacion") or "").strip()
+        if len(motivo) < 5:
+            return Response(
+                {"detail": "Ingresá un motivo de anulación de al menos 5 caracteres."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        pago.anulado = True
+        pago.motivo_anulacion = motivo[:255]
+        pago.fecha_anulacion = timezone.now()
+        pago.save(update_fields=["anulado", "motivo_anulacion", "fecha_anulacion"])
+        return Response(self.get_serializer(pago).data, status=status.HTTP_200_OK)
 
 
 class ServicioViewSet(
@@ -101,6 +120,13 @@ class EmpleadoViewSet(viewsets.ModelViewSet):
     serializer_class = EmpleadoSerializer
     filter_backends = [filters.SearchFilter]
     search_fields = ["nombre", "apellido", "rol"]
+
+    def destroy(self, request, *args, **kwargs):
+        """No se borra el registro: se marca como inactivo."""
+        empleado = self.get_object()
+        empleado.activo = False
+        empleado.save(update_fields=["activo"])
+        return Response(self.get_serializer(empleado).data, status=status.HTTP_200_OK)
 
     def get_queryset(self):
         qs = Empleado.objects.order_by("nombre", "apellido")

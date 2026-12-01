@@ -101,6 +101,7 @@ REST_FRAMEWORK = {
     # Por defecto TODA la API es solo para el personal (staff).
     # Un endpoint público lo habilita con permission_classes = [AllowAny].
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAdminUser"],
+    "DEFAULT_THROTTLE_RATES": {"estado_vehiculo": "30/min"},
 }
 
 # IMPORTANTE: URL base del backend para armar el enlace de validación de 5 minutos en Gmail.

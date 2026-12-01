@@ -239,6 +239,8 @@ td { border-bottom: 1px solid #1d1d24; }
 tbody tr { transition: background .2s; animation: entrar .4s ease both; }
 tbody tr:hover { background: rgba(229, 57, 53, .07); }
 .row-inactive td { opacity: .45; }
+.row-anulada td { opacity: .5; }
+.row-anulada td.actions { opacity: 1; }
 .actions { white-space: nowrap; }
 .actions button { margin-right: 8px; }
 

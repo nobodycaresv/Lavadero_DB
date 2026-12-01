@@ -70,6 +70,9 @@ class OrdenTrabajo(models.Model):
     ficha_tecnica = models.OneToOneField("FichaTecnica", on_delete=models.PROTECT, related_name="orden_trabajo")
     estado = models.ForeignKey("catalogos.Estado", on_delete=models.PROTECT, related_name="+")
     hora_inicio = models.TimeField()
+    anulada = models.BooleanField(default=False)
+    motivo_anulacion = models.CharField(max_length=255, blank=True, default="")
+    fecha_anulacion = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return f"Orden #{self.id_orden}"

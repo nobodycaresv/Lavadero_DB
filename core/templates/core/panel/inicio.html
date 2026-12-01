@@ -19,3 +19,10 @@
     <a href="/panel/servicios/"><svg><use href="#i-servicios"/></svg>Servicios</a>
 </div>
 {% endblock %}
+
+{% block scripts %}
+<script>
+    // Los números del resumen se actualizan solos cada minuto.
+    autoRefrescar(() => location.reload(), 60);
+</script>
+{% endblock %}

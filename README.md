@@ -58,6 +58,8 @@ Antes de usar el sistema, cargar desde el panel:
 3. **Orden de trabajo**: se abre desde una ficha confirmada, con los servicios realizados.
 4. **Insumos**: las compras suman stock y los consumos lo descuentan, sin permitir stock negativo.
 5. **Factura y pago**: los pagos no pueden superar el saldo de la factura.
+6. **Anulaciones**: facturas, órdenes y pagos no se borran; se anulan con un motivo (mínimo 5 caracteres) y quedan como respaldo histórico. Una orden con factura vigente no se puede anular, y un pago anulado deja de sumar en el saldo.
+7. **Seguimiento público** (`/estado/`): el cliente consulta por patente (puede escribir varias separadas por coma) y ve la etapa de su vehículo. Se actualiza solo cada 30 segundos. Si un vehículo tiene varios turnos, puede elegir cuál ver. Está limitado a 30 consultas por minuto y 15 patentes distintas cada 10 minutos por conexión.
 
 Nada se borra de la base de datos: las bajas son lógicas (campo `activo`) y se ocultan del listado.
 

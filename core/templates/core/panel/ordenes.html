@@ -36,6 +36,7 @@
                 <th>Hora inicio</th>
                 <th>Servicios</th>
                 <th>Total</th>
+                <th>Condición</th>
                 <th>Acciones</th>
             </tr>
         </thead>
@@ -68,6 +69,7 @@
             <label for="hora_fin">Hora de fin (opcional)</label>
             <input type="time" id="hora_fin" title="Hora de finalización (opcional)">
         </div>
+        <div id="aviso-servicio-turno" style="display:none;margin-bottom:12px;padding:8px 12px;border-radius:6px;background:rgba(245,158,11,0.14);border:1px solid rgba(251,191,36,0.4);color:#fde68a;font-size:0.9rem;"></div>
         <button type="submit">Guardar servicio</button>
         <button type="button" id="btn-cancelar-detalle" onclick="limpiarDetalle()" style="display:none;">Cancelar</button>
     </form>
@@ -85,6 +87,36 @@
         <tbody id="tabla-detalles"></tbody>
     </table>
     <!-- Aquí se conectará el endpoint de Consumo de Insumos (Matías) por id_detalle -->
+</div>
+
+<div id="modal-estado-orden" class="modal-backdrop-panel" style="position:fixed;inset:0;background:rgba(5,5,8,0.78);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:1rem;z-index:1000;" aria-hidden="true">
+    <div class="tarjeta" style="width:100%;max-width:420px;margin:0;border:1px solid #26262e;border-top:4px solid #e53935;box-shadow:0 24px 60px rgba(0,0,0,0.75);">
+        <h3 id="modal-estado-titulo" style="margin-top:0;">Cambiar estado de orden</h3>
+        <p id="modal-estado-subtitulo" style="color:#c8c8c8;margin:0.35rem 0 1rem;"></p>
+        <div class="campo" style="margin-bottom:1.25rem;">
+            <label for="select-nuevo-estado">Nuevo estado</label>
+            <select id="select-nuevo-estado" style="width:100%;"></select>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:0.6rem;">
+            <button type="button" id="btn-cerrar-modal-estado" class="btn-edit">Cancelar</button>
+            <button type="button" id="btn-guardar-modal-estado">Actualizar estado</button>
+        </div>
+    </div>
+</div>
+
+<div id="modal-hora-fin" style="position:fixed;inset:0;background:rgba(0,0,0,0.72);backdrop-filter:blur(2px);display:none;align-items:center;justify-content:center;padding:1rem;z-index:1000;" aria-hidden="true">
+    <div class="tarjeta" style="width:100%;max-width:420px;margin:0;border:1px solid rgba(255,255,255,0.12);box-shadow:0 18px 40px rgba(0,0,0,0.65);">
+        <h3 id="modal-horafin-titulo" style="margin-top:0;">Registrar hora de finalización</h3>
+        <p id="modal-horafin-subtitulo" style="color:#cbd5e1;margin:0.35rem 0 1rem;"></p>
+        <div class="campo" style="margin-bottom:1.25rem;">
+            <label for="input-modal-hora-fin">Hora de fin</label>
+            <input type="time" id="input-modal-hora-fin" style="width:100%;">
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:0.6rem;">
+            <button type="button" id="btn-cerrar-modal-horafin">Cancelar</button>
+            <button type="button" id="btn-guardar-modal-horafin" class="btn-activate">Guardar hora fin</button>
+        </div>
+    </div>
 </div>
 {% endblock %}
 
@@ -136,6 +168,30 @@ $('hora_inicio').addEventListener('focus', aplicarMinHora);
             empActivos.map(e => `<option value="${e.id_empleado}">${e.nombre} ${e.apellido} (${e.rol})</option>`).join('');
     }
 
+    const esc = t => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    function renderOrdenes() {
+        $('tabla-ordenes').innerHTML = ordenes.map(o => `
+            <tr class="${o.anulada ? 'row-anulada' : ''}">
+                <td>#${o.id_orden}</td>
+                <td>${esc(o.ficha_texto)}</td>
+                <td>${esc(o.estado_nombre)}</td>
+                <td>${o.hora_inicio.slice(0, 5)}</td>
+                <td>${o.cantidad_servicios}</td>
+                <td>$${Number(o.total).toFixed(2)}</td>
+                <td>${o.anulada
+                    ? `<span class="badge mal" title="Motivo: ${esc(o.motivo_anulacion)}">Anulada</span><div style="font-size:0.78rem;color:#fca5a5;margin-top:4px;">${esc(o.motivo_anulacion)}</div>`
+                    : '<span class="badge ok">Vigente</span>'}</td>
+                <td class="actions">
+                    <button class="btn-activate" onclick="verDetalles(${o.id_orden})">${o.anulada ? 'Ver servicios' : 'Detalle / Servicios'}</button>
+                    ${o.anulada ? '<span style="color:#9a9aa5;font-size:0.85rem;">Respaldo histórico</span>' : `
+                    <button type="button" class="btn-edit" style="border-color:rgba(229,57,53,0.55);color:#fca5a5;" onclick="abrirModalEstado(${o.id_orden})">Cambiar estado</button>
+                    <button class="btn-edit" onclick="editarOrden(${o.id_orden})">Editar</button>
+                    <button class="btn-delete" onclick="anularOrden(${o.id_orden})">Anular</button>`}
+                </td>
+            </tr>`).join('');
+    }
+
     async function cargarTodo() {
         const [oData, fData, estData, sData, eData] = await Promise.all([
             api(API_ORDENES),
@@ -153,21 +209,11 @@ $('hora_inicio').addEventListener('focus', aplicarMinHora);
         poblarSelectsOrden();
         poblarSelectsDetalle();
 
-        $('tabla-ordenes').innerHTML = ordenes.map(o => `
-            <tr>
-                <td>#${o.id_orden}</td>
-                <td>${o.ficha_texto}</td>
-                <td>${o.estado_nombre}</td>
-                <td>${o.hora_inicio.slice(0, 5)}</td>
-                <td>${o.cantidad_servicios}</td>
-                <td>$${Number(o.total).toFixed(2)}</td>
-                <td class="actions">
-                    <button class="btn-activate" onclick="verDetalles(${o.id_orden})">Servicios</button>
-                    <button class="btn-edit" onclick="editarOrden(${o.id_orden})">Editar</button>
-                    <button class="btn-delete" onclick="eliminarOrden(${o.id_orden})">Eliminar</button>
-                </td>
-            </tr>`).join('');
+        renderOrdenes();
+        await refrescarSeleccion();
+    }
 
+    async function refrescarSeleccion() {
         if (ordenSeleccionada) {
             const existe = ordenes.find(x => x.id_orden === ordenSeleccionada.id_orden);
             if (existe) {
@@ -188,6 +234,50 @@ $('hora_inicio').addEventListener('focus', aplicarMinHora);
         poblarSelectsOrden();
     }
 
+    // --- CAMBIO RÁPIDO DE HORA FIN EN DETALLE ---
+    let detalleHoraFinId = null;
+
+    function horaActualInput() {
+        const ahora = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        return `${pad(ahora.getHours())}:${pad(ahora.getMinutes())}`;
+    }
+
+    function abrirModalHoraFin(id) {
+        const d = detalles.find(x => x.id_detalle === id);
+        if (!d || !ordenSeleccionada) return;
+        detalleHoraFinId = id;
+        $('modal-horafin-titulo').textContent = `Hora de fin — ${d.servicio_nombre}`;
+        $('modal-horafin-subtitulo').textContent = `Inicio de orden: ${ordenSeleccionada.hora_inicio.slice(0, 5)}`;
+        $('input-modal-hora-fin').value = d.hora_fin ? d.hora_fin.slice(0, 5) : horaActualInput();
+        $('modal-hora-fin').style.display = 'flex';
+        $('modal-hora-fin').setAttribute('aria-hidden', 'false');
+    }
+
+    function cerrarModalHoraFin() {
+        detalleHoraFinId = null;
+        $('modal-hora-fin').style.display = 'none';
+        $('modal-hora-fin').setAttribute('aria-hidden', 'true');
+    }
+
+    $('btn-cerrar-modal-horafin').addEventListener('click', cerrarModalHoraFin);
+    $('modal-hora-fin').addEventListener('click', e => {
+        if (e.target === $('modal-hora-fin')) cerrarModalHoraFin();
+    });
+
+    $('btn-guardar-modal-horafin').addEventListener('click', async () => {
+        if (!detalleHoraFinId || !ordenSeleccionada) return;
+        const horaFin = $('input-modal-hora-fin').value || null;
+        if (horaFin && horaFin < ordenSeleccionada.hora_inicio.slice(0, 5)) {
+            return avisar('La hora de fin no puede ser anterior a la hora de inicio de la orden.');
+        }
+        if (await api(`${API_DETALLES}/${detalleHoraFinId}`, 'PATCH', { hora_fin: horaFin })) {
+            cerrarModalHoraFin();
+            avisar('Hora de finalización actualizada');
+            cargarTodo();
+        }
+    });
+
     function editarOrden(id) {
         const o = ordenes.find(x => x.id_orden === id);
         if (!o) return;
@@ -200,10 +290,16 @@ $('hora_inicio').addEventListener('focus', aplicarMinHora);
         $('btn-cancelar-orden').style.display = 'inline-block';
     }
 
-    async function eliminarOrden(id) {
-        const ok = await confirmarAccion('Eliminar orden de trabajo', '¿Seguro que querés eliminar esta orden de trabajo y sus servicios asociados?', 'Eliminar', 'eliminar');
-        if (ok && await api(`${API_ORDENES}/${id}`, 'DELETE')) {
-            avisar('Orden eliminada');
+    async function anularOrden(id) {
+        const o = ordenes.find(x => x.id_orden === id);
+        const motivo = await pedirMotivo(
+            `Anular orden #${id}`,
+            'La orden queda guardada como respaldo histórico, sin borrarse. No se puede anular si tiene una factura vigente.',
+            'Anular orden'
+        );
+        if (!motivo) return;
+        if (await api(`${API_ORDENES}/${id}/anular`, 'POST', { motivo_anulacion: motivo })) {
+            avisar('Orden anulada con respaldo histórico');
             limpiarOrden();
             cargarTodo();
         }
@@ -231,15 +327,93 @@ if (datos.hora_inicio < horaActualHHMM() && datos.hora_inicio !== horaOriginal) 
         }
     });
 
+    // --- CAMBIO RÁPIDO DE ESTADO ---
+    let ordenCambioEstadoId = null;
+
+    function abrirModalEstado(id) {
+        const o = ordenes.find(x => x.id_orden === id);
+        if (!o) return;
+        ordenCambioEstadoId = id;
+        $('modal-estado-titulo').textContent = `Cambiar estado — Orden #${o.id_orden}`;
+        $('modal-estado-subtitulo').textContent = `${o.ficha_texto} (Actual: ${o.estado_nombre})`;
+        $('select-nuevo-estado').innerHTML = estados.map(e =>
+            `<option value="${e.id_estado}" ${e.id_estado === o.estado ? 'selected' : ''}>${e.nombre}</option>`
+        ).join('');
+        $('modal-estado-orden').style.display = 'flex';
+        $('modal-estado-orden').setAttribute('aria-hidden', 'false');
+    }
+
+    function cerrarModalEstado() {
+        ordenCambioEstadoId = null;
+        $('modal-estado-orden').style.display = 'none';
+        $('modal-estado-orden').setAttribute('aria-hidden', 'true');
+    }
+
+    $('btn-cerrar-modal-estado').addEventListener('click', cerrarModalEstado);
+    $('modal-estado-orden').addEventListener('click', e => {
+        if (e.target === $('modal-estado-orden')) cerrarModalEstado();
+    });
+
+    $('btn-guardar-modal-estado').addEventListener('click', async () => {
+        if (!ordenCambioEstadoId) return;
+        const nuevoEstado = parseInt($('select-nuevo-estado').value);
+        if (!nuevoEstado) return avisar('Seleccioná un estado válido.');
+        if (await api(`${API_ORDENES}/${ordenCambioEstadoId}`, 'PATCH', { estado: nuevoEstado })) {
+            cerrarModalEstado();
+            avisar('Estado de la orden actualizado');
+            cargarTodo();
+        }
+    });
+
     // --- DETALLES DE SERVICIO ---
+
+    function actualizarAvisoServicioTurno() {
+        const box = $('aviso-servicio-turno');
+        if (!box) return;
+        const servSel = parseInt($('servicio').value || '0', 10);
+        const servTurno = ordenSeleccionada?.turno_servicio_id;
+        if (servTurno && servSel && servSel !== servTurno) {
+            const nombreTurno = ordenSeleccionada.turno_servicio_nombre || 'el servicio del turno';
+            box.textContent = `Aviso: el servicio elegido difiere del servicio reservado en el turno (${nombreTurno}).`;
+            box.style.display = 'block';
+        } else {
+            box.textContent = '';
+            box.style.display = 'none';
+        }
+    }
+
+    function precargarSugerenciaDetalle() {
+        if (!ordenSeleccionada || detalles.length > 0 || $('detalle-id').value) {
+            actualizarAvisoServicioTurno();
+            return;
+        }
+        const servId = ordenSeleccionada.turno_servicio_id;
+        const empId = ordenSeleccionada.ficha_empleado_id;
+        poblarSelectsDetalle(servId || null, empId || null);
+        if (servId) {
+            $('servicio').value = String(servId);
+            const s = servicios.find(x => x.id_servicio === servId);
+            if (ordenSeleccionada.turno_servicio_precio !== null && ordenSeleccionada.turno_servicio_precio !== undefined) {
+                $('precio').value = ordenSeleccionada.turno_servicio_precio;
+            } else if (s) {
+                $('precio').value = s.precio;
+            }
+        }
+        if (empId) {
+            $('empleado').value = String(empId);
+        }
+        actualizarAvisoServicioTurno();
+    }
 
     async function verDetalles(idOrden) {
         ordenSeleccionada = ordenes.find(x => x.id_orden === idOrden);
         if (!ordenSeleccionada) return;
         $('titulo-detalles').textContent = `Detalles de Servicio — Orden #${ordenSeleccionada.id_orden} (${ordenSeleccionada.ficha_texto})`;
         $('seccion-detalles').style.display = 'block';
+        $('form-detalle').style.display = ordenSeleccionada.anulada ? 'none' : '';
         limpiarDetalle();
         await cargarDetalles();
+        precargarSugerenciaDetalle();
     }
 
     async function cargarDetalles() {
@@ -253,16 +427,21 @@ if (datos.hora_inicio < horaActualHHMM() && datos.hora_inicio !== horaOriginal) 
                     <td>${d.hora_fin ? d.hora_fin.slice(0, 5) : 'En curso'}</td>
                     <td>$${Number(d.precio).toFixed(2)}</td>
                     <td class="actions">
+                        ${ordenSeleccionada.anulada ? '<span style="color:#9a9aa5;font-size:0.85rem;">Solo lectura</span>' : `<button type="button" class="btn-activate" onclick="abrirModalHoraFin(${d.id_detalle})">${d.hora_fin ? 'Hora fin' : 'Finalizar'}</button>
                         <button class="btn-edit" onclick="editarDetalle(${d.id_detalle})">Editar</button>
-                        <button class="btn-delete" onclick="eliminarDetalle(${d.id_detalle})">Eliminar</button>
+                        <button class="btn-delete" onclick="eliminarDetalle(${d.id_detalle})">Eliminar</button>`}
                     </td>
                 </tr>`).join('')
             : '<tr><td colspan="5">Todavía no hay servicios asignados a esta orden.</td></tr>';
+        if (detalles.length > 0 && !$('detalle-id').value && !ordenSeleccionada.anulada) {
+            actualizarAvisoServicioTurno();
+        }
     }
 
     $('servicio').addEventListener('change', () => {
         const s = servicios.find(x => x.id_servicio == $('servicio').value);
         if (s && !$('detalle-id').value) $('precio').value = s.precio;
+        actualizarAvisoServicioTurno();
     });
 
     function limpiarDetalle() {
@@ -324,9 +503,18 @@ if (datos.hora_inicio < horaActualHHMM() && datos.hora_inicio !== horaOriginal) 
 
     aplicarMinHora();
     cargarTodo();
+
+    // Se actualiza sola la lista (sin tocar lo que se está escribiendo en los formularios)
+    autoRefrescar(async () => {
+        const nuevas = await api(API_ORDENES);
+        if (!nuevas) return;
+        ordenes = nuevas;
+        renderOrdenes();
+        await refrescarSeleccion();
+    }, 45);
 </script>
 <script src="{% static 'core/js/filtros.js' %}"></script>
 <script>
-    filtrarTabla('tabla-ordenes', { placeholder: 'Buscar por N° de orden, ficha o turno...', selectores: [{ columna: 2, etiqueta: 'Todos los estados' }] });
+    filtrarTabla('tabla-ordenes', { placeholder: 'Buscar por N° de orden, ficha o turno...', selectores: [{ columna: 2, etiqueta: 'Todos los estados' }, { columna: 6, etiqueta: 'Vigentes y anuladas' }] });
 </script>
 {% endblock %}

@@ -138,3 +138,61 @@ document.querySelectorAll('[data-limite]').forEach(el => {
     if (modo === 'hoy-ahora') { el.min = hoy + 'T00:00'; el.max = ahora; }
     if (modo === 'solo-hoy') { el.min = hoy; el.max = hoy; }
 });
+
+// Pide un motivo de anulación con el mismo estilo de cartel. Devuelve el texto o null si cancela.
+function pedirMotivo(titulo, mensaje, textoAceptar = 'Anular', minimo = 5) {
+    const escapar = txt => String(txt ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return new Promise(resolver => {
+        const fondo = document.createElement('div');
+        fondo.className = 'confirmar-fondo';
+        fondo.innerHTML = `
+            <div class="confirmar-caja" role="dialog" aria-modal="true">
+                <h3>${escapar(titulo)}</h3>
+                <p>${escapar(mensaje)}</p>
+                <input type="text" class="motivo-anulacion" maxlength="255" placeholder="Motivo (mínimo ${minimo} caracteres)" style="width:100%;margin-top:.4rem;">
+                <p class="motivo-error" style="color:#fca5a5;font-size:.85rem;min-height:1.1em;margin:.35rem 0 0;"></p>
+                <div class="confirmar-botones">
+                    <button type="button" class="btn-edit" data-respuesta="no">Cancelar</button>
+                    <button type="button" class="btn-delete" data-respuesta="si">${escapar(textoAceptar)}</button>
+                </div>
+            </div>`;
+        const campo = fondo.querySelector('.motivo-anulacion');
+        const error = fondo.querySelector('.motivo-error');
+        const cerrar = valor => {
+            document.removeEventListener('keydown', alPresionarTecla);
+            fondo.remove();
+            resolver(valor);
+        };
+        const aceptar = () => {
+            const texto = campo.value.trim();
+            if (texto.length < minimo) {
+                error.textContent = `Ingresá un motivo de al menos ${minimo} caracteres.`;
+                return campo.focus();
+            }
+            cerrar(texto);
+        };
+        const alPresionarTecla = e => { if (e.key === 'Escape') cerrar(null); };
+        campo.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); aceptar(); } });
+        fondo.addEventListener('click', e => {
+            if (e.target === fondo) return cerrar(null);
+            if (e.target.dataset.respuesta === 'no') cerrar(null);
+            if (e.target.dataset.respuesta === 'si') aceptar();
+        });
+        document.addEventListener('keydown', alPresionarTecla);
+        document.body.appendChild(fondo);
+        campo.focus();
+    });
+}
+
+// Vuelve a ejecutar una función cada tanto (solo con la pestaña visible y sin carteles abiertos).
+function autoRefrescar(funcion, segundos = 45) {
+    let ocupado = false;
+    const intentar = async () => {
+        if (document.hidden || ocupado || document.querySelector('.confirmar-fondo')) return;
+        ocupado = true;
+        try { await funcion(); } catch (e) { /* se reintenta en el próximo ciclo */ }
+        ocupado = false;
+    };
+    setInterval(intentar, segundos * 1000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) intentar(); });
+}

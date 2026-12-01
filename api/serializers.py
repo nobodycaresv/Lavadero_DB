@@ -35,8 +35,11 @@ class PagoSerializer(serializers.ModelSerializer):
             "fecha_hora",
             "concepto",
             "pago_adelanto",
+            "anulado",
+            "motivo_anulacion",
+            "fecha_anulacion",
         ]
-        read_only_fields = ["id_pago"]
+        read_only_fields = ["id_pago", "anulado", "motivo_anulacion", "fecha_anulacion"]
         extra_kwargs = {
             "monto": {"min_value": 0},
         }
@@ -58,8 +61,14 @@ class PagoSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         factura = attrs.get("factura") or (self.instance.factura if self.instance else None)
         monto = attrs.get("monto", self.instance.monto if self.instance else None)
+        if self.instance and self.instance.anulado:
+            raise serializers.ValidationError("No se puede modificar un pago anulado.")
+        if factura and factura.anulada:
+            raise serializers.ValidationError(
+                {"factura": "No se pueden registrar pagos sobre una factura anulada."}
+            )
         if factura and monto is not None:
-            otros = factura.pagos.exclude(pk=self.instance.pk if self.instance else None)
+            otros = factura.pagos.filter(anulado=False).exclude(pk=self.instance.pk if self.instance else None)
             pagado = otros.aggregate(t=Sum("monto"))["t"] or Decimal("0")
             saldo = factura.total - pagado
             if monto > saldo:

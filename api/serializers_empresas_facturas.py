@@ -88,8 +88,19 @@ class FacturaSerializer(serializers.ModelSerializer):
             "enviada_por_email",
             "email_destino",
             "total",
+            "anulada",
+            "motivo_anulacion",
+            "fecha_anulacion",
         ]
-        read_only_fields = ["id_factura", "cliente_nombre", "convenio_detalle", "email_destino"]
+        read_only_fields = [
+            "id_factura",
+            "cliente_nombre",
+            "convenio_detalle",
+            "email_destino",
+            "anulada",
+            "motivo_anulacion",
+            "fecha_anulacion",
+        ]
 
     def get_cliente_nombre(self, obj):
         return f"{obj.cliente.nombre} {obj.cliente.apellido}"
@@ -128,6 +139,9 @@ class FacturaSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
+        if self.instance and self.instance.anulada:
+            raise serializers.ValidationError("No se puede modificar una factura que ya fue anulada.")
+
         convenio = attrs.get("convenio", getattr(self.instance, "convenio", None))
         orden = attrs.get("orden", getattr(self.instance, "orden", None))
 
@@ -138,11 +152,14 @@ class FacturaSerializer(serializers.ModelSerializer):
         if convenio and not convenio.empresa.activo:
             raise serializers.ValidationError({"convenio": "La empresa asociada al convenio está inactiva."})
 
+        if orden and orden.anulada and (not self.instance or self.instance.orden_id != orden.id_orden):
+            raise serializers.ValidationError({"orden": "La orden de trabajo está anulada y no se puede facturar."})
+
         if orden:
-            qs = Factura.objects.filter(orden=orden)
+            qs = Factura.objects.filter(orden=orden, anulada=False)
             if self.instance:
                 qs = qs.exclude(pk=self.instance.pk)
             if qs.exists():
-                raise serializers.ValidationError({"orden": "Esta orden de trabajo ya tiene una factura emitida."})
+                raise serializers.ValidationError({"orden": "Esta orden de trabajo ya tiene una factura vigente emitida."})
 
         return attrs
