@@ -8,13 +8,25 @@
 <div class="tarjeta">
     <h2 class="subtitulo">Clientes</h2>
 
-    <form id="form-cliente" class="form-group">
+    <form id="form-cliente" class="form-group con-titulos">
         <input type="hidden" id="c-id">
-        <input type="text" id="c-nombre" placeholder="Nombre" maxlength="100" autocomplete="off" required>
-        <input type="text" id="c-apellido" placeholder="Apellido" maxlength="100" autocomplete="off" required>
-        <input type="tel" id="c-telefono" placeholder="Teléfono (8 a 15 dígitos)" maxlength="20" autocomplete="off"
-               title="Solo números, espacios, + - ( )" required>
-        <input type="email" id="c-email" placeholder="Correo electrónico (opcional)" maxlength="254" autocomplete="off">
+        <div class="campo">
+            <label for="c-nombre">Nombre</label>
+            <input type="text" id="c-nombre" placeholder="Ej: Juan" maxlength="100" autocomplete="off" required>
+        </div>
+        <div class="campo">
+            <label for="c-apellido">Apellido</label>
+            <input type="text" id="c-apellido" placeholder="Ej: Pérez" maxlength="100" autocomplete="off" required>
+        </div>
+        <div class="campo">
+            <label for="c-telefono">Teléfono</label>
+            <input type="tel" id="c-telefono" placeholder="8 a 15 dígitos" maxlength="20" autocomplete="off"
+                    title="Solo números, espacios, + - ( )" required>
+        </div>
+        <div class="campo">
+            <label for="c-email">Correo electrónico (opcional)</label>
+            <input type="email" id="c-email" placeholder="correo@ejemplo.com" maxlength="254" autocomplete="off">
+        </div>
         <button type="submit">Guardar</button>
     </form>
 
@@ -38,13 +50,25 @@
 <div class="tarjeta">
     <h2 class="subtitulo">Vehículos</h2>
 
-    <form id="form-vehiculo" class="form-group">
+    <form id="form-vehiculo" class="form-group con-titulos">
         <input type="hidden" id="v-id">
-        <select id="v-cliente" required></select>
-        <input type="text" id="v-patente" placeholder="Patente (AB123CD)" maxlength="10" autocomplete="off"
-               title="Formato nuevo: AB123CD. Formato viejo: ABC123" required>
-        <input type="text" id="v-marca" placeholder="Marca" maxlength="50" autocomplete="off" required>
-        <input type="text" id="v-modelo" placeholder="Modelo" maxlength="50" autocomplete="off" required>
+        <div class="campo">
+            <label for="v-cliente">Cliente</label>
+            <select id="v-cliente" required></select>
+        </div>
+        <div class="campo">
+            <label for="v-patente">Patente</label>
+            <input type="text" id="v-patente" placeholder="Patente (AB123CD)" maxlength="10" autocomplete="off"
+                   title="Formato nuevo: AB123CD. Formato viejo: ABC123" required>
+        </div>
+        <div class="campo">
+            <label for="v-marca">Marca</label>
+            <input type="text" id="v-marca" placeholder="Marca" maxlength="50" autocomplete="off" required>
+        </div>
+        <div class="campo">
+            <label for="v-modelo">Modelo</label>
+            <input type="text" id="v-modelo" placeholder="Modelo" maxlength="50" autocomplete="off" required>
+        </div>
         <button type="submit">Guardar</button>
     </form>
 

@@ -50,12 +50,24 @@
 {% block contenido %}
 <div class="tarjeta">
     <h2 class="subtitulo" id="form-titulo">Nuevo proveedor</h2>
-    <form id="form" class="form-group" novalidate>
+    <form id="form" class="form-group con-titulos" novalidate>
         <input type="hidden" id="id">
-        <input type="text" id="nombre" placeholder="Nombre del proveedor" maxlength="50" required>
-        <input type="text" id="cuit" inputmode="numeric" placeholder="CUIT (11 números, ej. 20123456789)" maxlength="11">
-        <input type="tel" id="telefono" placeholder="Teléfono (ej. 3874123456)" maxlength="20" required>
-        <input type="email" id="email" placeholder="Correo electrónico" maxlength="100" required>
+        <div class="campo">
+            <label for="nombre">Nombre del proveedor</label>
+            <input type="text" id="nombre" placeholder="Ej: Distribuidora Norte SRL" maxlength="50" required>
+        </div>
+        <div class="campo">
+            <label for="cuit">CUIT (opcional)</label>
+            <input type="text" id="cuit" inputmode="numeric" placeholder="CUIT (11 números, ej. 20123456789)" maxlength="11">
+        </div>
+        <div class="campo">
+            <label for="telefono">Teléfono</label>
+            <input type="tel" id="telefono" placeholder="Teléfono (ej. 3874123456)" maxlength="20" required>
+        </div>
+        <div class="campo">
+            <label for="email">Correo electrónico</label>
+            <input type="email" id="email" placeholder="Ej: ventas@proveedor.com" maxlength="100" required>
+        </div>
         <button type="submit" id="btn-guardar">Guardar</button>
         <button type="button" id="btn-cancelar" style="display:none;">Cancelar</button>
     </form>

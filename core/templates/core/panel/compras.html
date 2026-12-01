@@ -7,8 +7,11 @@
 <div class="tarjeta">
     <h2 class="subtitulo">Registrar compra</h2>
     <form id="form">
-        <div class="form-group">
-            <select id="proveedor" required></select>
+        <div class="form-group con-titulos">
+            <div class="campo">
+                <label for="proveedor">Proveedor</label>
+                <select id="proveedor" required></select>
+            </div>
         </div>
 
         <div id="lineas"></div>
@@ -57,14 +60,17 @@
 
     function agregarLinea() {
         const fila = document.createElement('div');
-        fila.className = 'form-group linea';
+        fila.className = 'form-group con-titulos linea';
         fila.innerHTML = `
+            <div class="campo"><label>Insumo</label>
             <select class="l-insumo" required>
                 <option value="">Elegí un insumo</option>
                 ${insumos.map(i => `<option value="${i.id_insumo}" data-costo="${i.costo_unitario}">${esc(i.nombre)} (${esc(i.unidad_medida)})</option>`).join('')}
-            </select>
-            <input type="number" class="l-cantidad" placeholder="Cantidad" step="0.01" min="0.01" required>
-            <input type="number" class="l-precio" placeholder="Precio unitario ($)" step="0.01" min="0" required>
+            </select></div>
+            <div class="campo"><label>Cantidad</label>
+            <input type="number" class="l-cantidad" placeholder="Ej: 2.5" step="0.01" min="0.01" required></div>
+            <div class="campo"><label>Precio unitario ($)</label>
+            <input type="number" class="l-precio" placeholder="Ej: 4500" step="0.01" min="0" required></div>
             <button type="button" class="btn-delete l-quitar">Quitar</button>`;
         fila.querySelector('.l-insumo').addEventListener('change', e => {
             // sugiere el último costo conocido del insumo

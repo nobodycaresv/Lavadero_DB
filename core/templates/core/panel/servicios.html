@@ -5,11 +5,20 @@
 
 {% block contenido %}
 <div class="tarjeta">
-    <form id="form" class="form-group">
+    <form id="form" class="form-group con-titulos">
         <input type="hidden" id="id">
-        <input type="text" id="nombre" placeholder="Nombre del servicio (Ej. Tratamiento Acrílico)" required>
-        <input type="number" id="precio" placeholder="Precio ($)" step="0.01" required>
-        <input type="number" id="duracion" placeholder="Duración (min)" required>
+        <div class="campo">
+            <label for="nombre">Nombre del servicio</label>
+            <input type="text" id="nombre" placeholder="Nombre del servicio (Ej. Tratamiento Acrílico)" required>
+        </div>
+        <div class="campo">
+            <label for="precio">Precio ($)</label>
+            <input type="number" id="precio" placeholder="Ej: 35000" step="0.01" required>
+        </div>
+        <div class="campo">
+            <label for="duracion">Duración (min)</label>
+            <input type="number" id="duracion" placeholder="Ej: 120" required>
+        </div>
         <button type="submit">Guardar</button>
     </form>
 

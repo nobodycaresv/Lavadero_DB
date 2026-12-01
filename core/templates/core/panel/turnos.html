@@ -4,8 +4,21 @@
 
 {% block contenido %}
 <style>
-    .turno-fila-cliente { display: grid; grid-template-columns: 1.5fr 1fr; gap: 10px; align-items: center; }
+    .turno-fila-cliente { display: grid; grid-template-columns: 1.5fr 1fr; gap: 10px; align-items: end; }
     @media (max-width: 768px) { .turno-fila-cliente { grid-template-columns: 1fr; } }
+    /* Títulos fijos arriba de cada campo del formulario */
+    .turno-form-grid .campo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .turno-form-grid .campo label {
+        color: var(--gris);
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 1.2px;
+    }
+    .turno-form-grid .campo input,
+    .turno-form-grid .campo select { flex: none; width: 100%; min-width: 0; }
+    /* el título del vehículo se oculta junto con su select */
+    .turno-form-grid .campo:has(> #vehiculo_registrado[style*="display: none"]) { display: none; }
     .turno-form-grid {
         display: flex;
         flex-direction: column;
@@ -15,13 +28,13 @@
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
         gap: 10px;
-        align-items: center;
+        align-items: end;
     }
     .turno-fila-inferior {
         display: grid;
         grid-template-columns: 1fr 1fr auto;
         gap: 10px;
-        align-items: center;
+        align-items: end;
     }
     @media (max-width: 768px) {
         .turno-fila-inferior {
@@ -239,38 +252,74 @@
 
     <form id="form" class="turno-form-grid" novalidate>
         <div class="turno-fila-cliente">
-            <select id="cliente_registrado">
-                <option value="">Seleccionar cliente registrado (o cargar datos manuales)...</option>
-            </select>
-            <select id="vehiculo_registrado" style="display: none;">
-                <option value="">Seleccionar vehículo del cliente...</option>
-            </select>
+            <div class="campo">
+                <label for="cliente_registrado">Cliente registrado (opcional)</label>
+                <select id="cliente_registrado">
+                    <option value="">Seleccionar cliente registrado (o cargar datos manuales)...</option>
+                </select>
+            </div>
+            <div class="campo">
+                <label for="vehiculo_registrado">Vehículo del cliente</label>
+                <select id="vehiculo_registrado" style="display: none;">
+                    <option value="">Seleccionar vehículo del cliente...</option>
+                </select>
+            </div>
         </div>
 
         <div class="turno-fila-superior">
-            <input type="text" id="nombre" placeholder="Nombre *" maxlength="40" required>
-            <input type="text" id="apellido" placeholder="Apellido *" maxlength="40" required>
-            <input type="email" id="email" placeholder="Correo electrónico *" maxlength="100" required>
-            <input type="tel" id="telefono" placeholder="Teléfono *" maxlength="15" inputmode="numeric" required>
-            <input type="text" id="patente" placeholder="Patente *" maxlength="8" required>
-            <input type="text" id="marca" placeholder="Marca *" maxlength="40" required>
-            <input type="text" id="modelo" placeholder="Modelo *" maxlength="40" required>
-            <select id="servicio_id" required>
-                <option value="">Seleccionar servicio...</option>
-            </select>
+            <div class="campo">
+                <label for="nombre">Nombre *</label>
+                <input type="text" id="nombre" placeholder="Ej: Juan" maxlength="40" required>
+            </div>
+            <div class="campo">
+                <label for="apellido">Apellido *</label>
+                <input type="text" id="apellido" placeholder="Ej: Pérez" maxlength="40" required>
+            </div>
+            <div class="campo">
+                <label for="email">Correo electrónico *</label>
+                <input type="email" id="email" placeholder="Ej: juan@correo.com" maxlength="100" required>
+            </div>
+            <div class="campo">
+                <label for="telefono">Teléfono *</label>
+                <input type="tel" id="telefono" placeholder="Ej: 3875123456" maxlength="15" inputmode="numeric" required>
+            </div>
+            <div class="campo">
+                <label for="patente">Patente *</label>
+                <input type="text" id="patente" placeholder="Ej: AB123CD" maxlength="8" required>
+            </div>
+            <div class="campo">
+                <label for="marca">Marca *</label>
+                <input type="text" id="marca" placeholder="Ej: Toyota" maxlength="40" required>
+            </div>
+            <div class="campo">
+                <label for="modelo">Modelo *</label>
+                <input type="text" id="modelo" placeholder="Ej: Corolla" maxlength="40" required>
+            </div>
+            <div class="campo">
+                <label for="servicio_id">Servicio</label>
+                <select id="servicio_id" required>
+                    <option value="">Seleccionar servicio...</option>
+                </select>
+            </div>
         </div>
 
         <div class="turno-fila-inferior">
-            <input type="date" id="fecha" required>
+            <div class="campo">
+                <label for="fecha">Fecha</label>
+                <input type="date" id="fecha" required>
+            </div>
 
-            <select id="hora" required>
-                <option value="">Bloque de turno (09:00 - 19:00)</option>
-                <option value="09:00:00">09:00 - 11:00</option>
-                <option value="11:00:00">11:00 - 13:00</option>
-                <option value="13:00:00">13:00 - 15:00</option>
-                <option value="15:00:00">15:00 - 17:00</option>
-                <option value="17:00:00">17:00 - 19:00</option>
-            </select>
+            <div class="campo">
+                <label for="hora">Horario</label>
+                <select id="hora" required>
+                    <option value="">Bloque de turno (09:00 - 19:00)</option>
+                    <option value="09:00:00">09:00 - 11:00</option>
+                    <option value="11:00:00">11:00 - 13:00</option>
+                    <option value="13:00:00">13:00 - 15:00</option>
+                    <option value="15:00:00">15:00 - 17:00</option>
+                    <option value="17:00:00">17:00 - 19:00</option>
+                </select>
+            </div>
 
             <button type="submit">Registrar turno</button>
         </div>

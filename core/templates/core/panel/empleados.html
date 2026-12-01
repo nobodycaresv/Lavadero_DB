@@ -5,17 +5,26 @@
 
 {% block contenido %}
 <div class="tarjeta">
-    <form id="form" class="form-group">
+    <form id="form" class="form-group con-titulos">
         <input type="hidden" id="id">
-        <input type="text" id="nombre" placeholder="Nombre (Ej. Juan)" required>
-        <input type="text" id="apellido" placeholder="Apellido (Ej. Pérez)" required>
-        <select id="rol" required>
-            <option value="">Seleccionar rol...</option>
-            <option value="propietario">Propietario</option>
-            <option value="gerente">Gerente</option>
-            <option value="supervisor">Supervisor</option>
-            <option value="lavador">Lavador</option>
-        </select>
+        <div class="campo">
+            <label for="nombre">Nombre</label>
+            <input type="text" id="nombre" placeholder="Nombre (Ej. Juan)" required>
+        </div>
+        <div class="campo">
+            <label for="apellido">Apellido</label>
+            <input type="text" id="apellido" placeholder="Apellido (Ej. Pérez)" required>
+        </div>
+        <div class="campo">
+            <label for="rol">Rol</label>
+            <select id="rol" required>
+                <option value="">Seleccionar rol...</option>
+                <option value="propietario">Propietario</option>
+                <option value="gerente">Gerente</option>
+                <option value="supervisor">Supervisor</option>
+                <option value="lavador">Lavador</option>
+            </select>
+        </div>
         <button type="submit">Guardar</button>
     </form>
 

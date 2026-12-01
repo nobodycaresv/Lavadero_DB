@@ -5,9 +5,12 @@
 
 {% block contenido %}
 <div class="tarjeta">
-    <form id="form" class="form-group">
+    <form id="form" class="form-group con-titulos">
         <input type="hidden" id="id">
-        <input type="text" id="nombre" placeholder="Nombre del medio de pago (Ej. Transferencia Bancaria)" maxlength="30" required>
+        <div class="campo">
+            <label for="nombre">Nombre del medio de pago</label>
+            <input type="text" id="nombre" placeholder="Nombre del medio de pago (Ej. Transferencia Bancaria)" maxlength="30" required>
+        </div>
         <button type="submit">Guardar</button>
     </form>
 

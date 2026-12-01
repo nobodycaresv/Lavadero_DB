@@ -5,15 +5,21 @@
 
 {% block contenido %}
 <div class="tarjeta">
-    <form id="form" class="form-group">
+    <form id="form" class="form-group con-titulos">
         <input type="hidden" id="id">
-        <select id="tipo" required>
-            <option value="">Seleccionar tipo...</option>
-            <option value="turno">Turno</option>
-            <option value="orden">Orden</option>
-            <option value="pago">Pago</option>
-        </select>
-        <input type="text" id="nombre" placeholder="Nombre del estado (Ej. Confirmado)" maxlength="30" required>
+        <div class="campo">
+            <label for="tipo">Tipo</label>
+            <select id="tipo" required>
+                <option value="">Seleccionar tipo...</option>
+                <option value="turno">Turno</option>
+                <option value="orden">Orden</option>
+                <option value="pago">Pago</option>
+            </select>
+        </div>
+        <div class="campo">
+            <label for="nombre">Nombre del estado</label>
+            <input type="text" id="nombre" placeholder="Nombre del estado (Ej. Confirmado)" maxlength="30" required>
+        </div>
         <button type="submit">Guardar</button>
     </form>
 

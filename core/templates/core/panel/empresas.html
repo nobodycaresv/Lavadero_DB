@@ -6,12 +6,24 @@
 {% block contenido %}
 <div class="tarjeta">
     <h2>Empresas</h2>
-    <form id="form-empresa" class="form-group" novalidate>
+    <form id="form-empresa" class="form-group con-titulos" novalidate>
         <input type="hidden" id="e-id">
-        <input type="text" id="e-razon" placeholder="Razón social (Ej. Transportes del Litoral SRL)" required>
-        <input type="text" id="e-cuit" placeholder="CUIT (11 números sin guiones)" inputmode="numeric" maxlength="11" required>
-        <input type="email" id="e-email" placeholder="Email de facturación" required>
-        <input type="text" id="e-tel" placeholder="Teléfono (7 a 13 números)" inputmode="numeric" maxlength="13" required>
+        <div class="campo">
+            <label for="e-razon">Razón social</label>
+            <input type="text" id="e-razon" placeholder="Razón social (Ej. Transportes del Litoral SRL)" required>
+        </div>
+        <div class="campo">
+            <label for="e-cuit">CUIT</label>
+            <input type="text" id="e-cuit" placeholder="Ej: 30712345678" inputmode="numeric" maxlength="11" required>
+        </div>
+        <div class="campo">
+            <label for="e-email">Email de facturación</label>
+            <input type="email" id="e-email" placeholder="Ej: facturacion@empresa.com" required>
+        </div>
+        <div class="campo">
+            <label for="e-tel">Teléfono</label>
+            <input type="text" id="e-tel" placeholder="Ej: 3875123456" inputmode="numeric" maxlength="13" required>
+        </div>
         <button type="submit">Guardar empresa</button>
         <button type="button" id="e-cancelar" style="display:none; background:#666;" onclick="cancelarEmpresa()">Cancelar</button>
     </form>
@@ -35,11 +47,20 @@
     <p id="c-alerta-empresas" style="display:none; color:#b45309; background:#fef3c7; padding:10px; border-radius:6px; margin-bottom:12px;">
         No hay empresas activas. Cargá o reactivá una empresa antes de registrar un convenio.
     </p>
-    <form id="form-convenio" class="form-group" novalidate>
+    <form id="form-convenio" class="form-group con-titulos" novalidate>
         <input type="hidden" id="c-id">
-        <select id="c-empresa" required></select>
-        <input type="text" id="c-tipo" placeholder="Tipo de facturación (Ej. Mensual, Quincenal)" required>
-        <input type="text" id="c-cond" placeholder="Condiciones (Ej. 10% dto. lavado completo)" required>
+        <div class="campo">
+            <label for="c-empresa">Empresa</label>
+            <select id="c-empresa" required></select>
+        </div>
+        <div class="campo">
+            <label for="c-tipo">Tipo de facturación</label>
+            <input type="text" id="c-tipo" placeholder="Tipo de facturación (Ej. Mensual, Quincenal)" required>
+        </div>
+        <div class="campo">
+            <label for="c-cond">Condiciones</label>
+            <input type="text" id="c-cond" placeholder="Condiciones (Ej. 10% dto. lavado completo)" required>
+        </div>
         <button type="submit" id="c-guardar">Guardar convenio</button>
         <button type="button" id="c-cancelar" style="display:none; background:#666;" onclick="cancelarConvenio()">Cancelar</button>
     </form>

@@ -148,6 +148,19 @@ input, select, textarea {
     transition: border-color .2s, box-shadow .2s;
 }
 
+/* Formularios con título fijo arriba de cada campo */
+.form-group.con-titulos { align-items: flex-end; gap: 18px 16px; }
+.form-group.con-titulos .campo { display: flex; flex-direction: column; gap: 6px; flex: 1 1 190px; min-width: 0; }
+.form-group.con-titulos .campo label {
+    color: var(--gris);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+}
+.form-group.con-titulos .campo input,
+.form-group.con-titulos .campo select { flex: none; width: 100%; min-width: 0; }
+
 input:autofill,
 input:autofill:hover,
 input:autofill:focus,

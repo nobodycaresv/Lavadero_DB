@@ -5,16 +5,34 @@
 
 {% block contenido %}
 <div class="tarjeta">
-    <form id="form-factura" class="form-group" novalidate>
+    <form id="form-factura" class="form-group con-titulos" novalidate>
         <input type="hidden" id="f-id">
-        <select id="f-orden" required></select>
-        <select id="f-cliente" required></select>
-        <select id="f-convenio">
-            <option value="">Particular (sin convenio)</option>
-        </select>
-        <input type="text" id="f-numero" placeholder="N° Factura (Ej. FC-0001-00000123)" maxlength="30" required>
-        <input type="date" id="f-fecha" data-limite="solo-hoy" required>
-        <input type="number" id="f-total" placeholder="Total ($)" step="0.01" min="0.01" required>
+        <div class="campo">
+            <label for="f-orden">Orden de trabajo</label>
+            <select id="f-orden" required></select>
+        </div>
+        <div class="campo">
+            <label for="f-cliente">Cliente</label>
+            <select id="f-cliente" required></select>
+        </div>
+        <div class="campo">
+            <label for="f-convenio">Convenio</label>
+            <select id="f-convenio">
+                <option value="">Particular (sin convenio)</option>
+            </select>
+        </div>
+        <div class="campo">
+            <label for="f-numero">N° de factura</label>
+            <input type="text" id="f-numero" placeholder="N° Factura (Ej. FC-0001-00000123)" maxlength="30" required>
+        </div>
+        <div class="campo">
+            <label for="f-fecha">Fecha</label>
+            <input type="date" id="f-fecha" data-limite="solo-hoy" required>
+        </div>
+        <div class="campo">
+            <label for="f-total">Total ($)</label>
+            <input type="number" id="f-total" placeholder="Ej: 25000" step="0.01" min="0.01" required>
+        </div>
         <button type="submit">Emitir factura</button>
         <button type="button" id="f-cancelar" style="display:none; background:#666;" onclick="cancelarFactura()">Cancelar</button>
     </form>

@@ -5,20 +5,44 @@
 
 {% block contenido %}
 <div class="tarjeta">
-    <form id="form" class="form-group">
+    <form id="form" class="form-group con-titulos">
         <input type="hidden" id="id">
-        <select id="turno" required>
-            <option value="">Seleccionar turno...</option>
-        </select>
-        <select id="empleado" required>
-            <option value="">Empleado responsable...</option>
-        </select>
-        <input type="datetime-local" id="fecha_hora_ingreso" data-limite="desde-hoy" required>
-        <input type="text" id="estado_pintura" placeholder="Estado de pintura (Ej. Bueno)" maxlength="100" required>
-        <input type="text" id="estado_vidrios" placeholder="Estado de vidrios (Ej. Sin rayones)" maxlength="100" required>
-        <input type="text" id="estado_opticas" placeholder="Estado de ópticas (Ej. Opacas)" maxlength="100" required>
-        <input type="text" id="danos_preexistentes" placeholder="Daños preexistentes (opcional)">
-        <input type="text" id="observaciones" placeholder="Observaciones (opcional)">
+        <div class="campo">
+            <label for="turno">Turno</label>
+            <select id="turno" required>
+                <option value="">Seleccionar turno...</option>
+            </select>
+        </div>
+        <div class="campo">
+            <label for="empleado">Empleado responsable</label>
+            <select id="empleado" required>
+                <option value="">Empleado responsable...</option>
+            </select>
+        </div>
+        <div class="campo">
+            <label for="fecha_hora_ingreso">Fecha y hora de ingreso</label>
+            <input type="datetime-local" id="fecha_hora_ingreso" data-limite="desde-hoy" required>
+        </div>
+        <div class="campo">
+            <label for="estado_pintura">Estado de pintura</label>
+            <input type="text" id="estado_pintura" placeholder="Estado de pintura (Ej. Bueno)" maxlength="100" required>
+        </div>
+        <div class="campo">
+            <label for="estado_vidrios">Estado de vidrios</label>
+            <input type="text" id="estado_vidrios" placeholder="Estado de vidrios (Ej. Sin rayones)" maxlength="100" required>
+        </div>
+        <div class="campo">
+            <label for="estado_opticas">Estado de ópticas</label>
+            <input type="text" id="estado_opticas" placeholder="Estado de ópticas (Ej. Opacas)" maxlength="100" required>
+        </div>
+        <div class="campo">
+            <label for="danos_preexistentes">Daños preexistentes (opcional)</label>
+            <input type="text" id="danos_preexistentes" placeholder="Ej: Rayón en el paragolpes trasero">
+        </div>
+        <div class="campo">
+            <label for="observaciones">Observaciones (opcional)</label>
+            <input type="text" id="observaciones" placeholder="Ej: Dejó las llaves en recepción">
+        </div>
         <label style="display:flex;align-items:center;gap:6px;">
             <input type="checkbox" id="confirmada"> Confirmada
         </label>
