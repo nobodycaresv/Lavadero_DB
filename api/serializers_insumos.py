@@ -16,7 +16,7 @@ class ProveedorSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Proveedor
-        fields = ["id_proveedor", "nombre", "cuit", "telefono", "email", "compras_count"]
+        fields = ["id_proveedor", "nombre", "cuit", "telefono", "email", "activo", "compras_count"]
         read_only_fields = ["id_proveedor", "compras_count"]
         extra_kwargs = {
             "cuit": {"required": False, "allow_blank": True, "allow_null": True},
@@ -40,8 +40,10 @@ class ProveedorSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("El CUIT debe tener exactamente 11 números (ej. 20123456789).")
         cuit = f"{limpio[:2]}-{limpio[2:10]}-{limpio[10]}"
         otros = Proveedor.objects.exclude(pk=self.instance.pk) if self.instance is not None else Proveedor.objects.all()
-        if otros.filter(cuit=cuit).exists():
-            raise serializers.ValidationError("Ya existe un proveedor con ese CUIT.")
+        igual = otros.filter(cuit=cuit).first()
+        if igual:
+            pista = "" if igual.activo else " Está inactivo: activalo desde la lista."
+            raise serializers.ValidationError("Ya existe un proveedor con ese CUIT." + pista)
         return cuit
 
     def validate_telefono(self, value):
@@ -216,6 +218,12 @@ class CompraSerializer(serializers.ModelSerializer):
         model = Compra
         fields = ["id_compra", "proveedor", "proveedor_nombre", "fecha", "total", "anulada", "detalles"]
         read_only_fields = ["id_compra", "total", "anulada"]
+
+    def validate_proveedor(self, proveedor):
+        es_el_de_la_compra = self.instance is not None and self.instance.proveedor_id == proveedor.pk
+        if not proveedor.activo and not es_el_de_la_compra:
+            raise serializers.ValidationError("El proveedor está inactivo: activalo desde Proveedores.")
+        return proveedor
 
     def validate_fecha(self, value):
         previo = self.instance.fecha if self.instance else None

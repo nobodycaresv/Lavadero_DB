@@ -1,5 +1,4 @@
-from django.db.models.deletion import ProtectedError
-from rest_framework import mixins, status, viewsets
+from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
@@ -20,15 +19,10 @@ class ProveedorViewSet(viewsets.ModelViewSet):
     queryset = Proveedor.objects.all().order_by("nombre")
     serializer_class = ProveedorSerializer
 
-    def destroy(self, request, *args, **kwargs):
-        instance = self.get_object()
-        try:
-            return super().destroy(request, *args, **kwargs)
-        except ProtectedError:
-            return Response(
-                {"detail": "No se puede eliminar el proveedor porque tiene compras registradas."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+    def perform_destroy(self, instance):
+        # baja lógica: el proveedor queda inactivo, no se borra de la base
+        instance.activo = False
+        instance.save(update_fields=["activo"])
 
 
 class InsumoViewSet(viewsets.ModelViewSet):
@@ -79,6 +73,6 @@ class CompraViewSet(
         """GET /api/compras/opciones -> proveedores e insumos activos para armar el formulario."""
         insumos = Insumo.objects.filter(activo=True).order_by("nombre")
         return Response({
-            "proveedores": ProveedorOpcionSerializer(Proveedor.objects.order_by("nombre"), many=True).data,
+            "proveedores": ProveedorOpcionSerializer(Proveedor.objects.filter(activo=True).order_by("nombre"), many=True).data,
             "insumos": InsumoSerializer(insumos, many=True).data,
         })
