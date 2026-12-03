@@ -7,7 +7,8 @@
     <title>{% block titulo %}Panel{% endblock %} - Rosario Estética Vehicular</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{% static 'core/css/panel.css' %}?v=4">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
+    <link rel="stylesheet" href="{% static 'core/css/panel.css' %}?v=5">
     <style>
         html, body { color-scheme: dark; }
         input:autofill, input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus,
@@ -65,7 +66,9 @@
         {% block contenido %}{% endblock %}
     </main>
 
-    <script src="{% static 'core/js/panel.js' %}?v=5"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/l10n/es.js"></script>
+    <script src="{% static 'core/js/panel.js' %}?v=6"></script>
     <script>
         document.querySelectorAll('form').forEach(f => f.setAttribute('autocomplete', 'off'));
         document.querySelectorAll('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"])').forEach(inp => {

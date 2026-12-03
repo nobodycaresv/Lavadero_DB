@@ -32,7 +32,12 @@ class FichaTecnicaViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=["get"])
     def turnos(self, request):
         """Lista los turnos para el selector de fichas sin depender todavía del endpoint de Turnos."""
-        turnos = Turno.objects.select_related("cliente", "vehiculo", "servicio").order_by("-fecha", "-hora")
+        # los turnos cancelados no se ofrecen: no se puede abrir una ficha sobre un turno cancelado
+        turnos = (
+            Turno.objects.select_related("cliente", "vehiculo", "servicio", "estado")
+            .exclude(estado__nombre__iexact="cancelado")
+            .order_by("-fecha", "-hora")
+        )
         data = [
             {
                 "id_turno": t.id_turno,

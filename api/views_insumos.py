@@ -1,5 +1,4 @@
-from django.db.models.deletion import ProtectedError
-from rest_framework import mixins, status, viewsets
+from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
@@ -12,6 +11,7 @@ from .serializers_insumos import (
     MovimientoStockSerializer,
     ProveedorOpcionSerializer,
     ProveedorSerializer,
+    anular_compra,
 )
 
 
@@ -19,15 +19,10 @@ class ProveedorViewSet(viewsets.ModelViewSet):
     queryset = Proveedor.objects.all().order_by("nombre")
     serializer_class = ProveedorSerializer
 
-    def destroy(self, request, *args, **kwargs):
-        instance = self.get_object()
-        try:
-            return super().destroy(request, *args, **kwargs)
-        except ProtectedError:
-            return Response(
-                {"detail": "No se puede eliminar el proveedor porque tiene compras registradas."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+    def perform_destroy(self, instance):
+        # baja lógica: el proveedor queda inactivo, no se borra de la base
+        instance.activo = False
+        instance.save(update_fields=["activo"])
 
 
 class InsumoViewSet(viewsets.ModelViewSet):
@@ -61,17 +56,23 @@ class MovimientoStockViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, v
         return qs.filter(insumo_id=insumo) if insumo else qs
 
 
-class CompraViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.CreateModelMixin, viewsets.GenericViewSet):
-    """Las compras se registran y se consultan. No se editan ni se borran porque ya movieron stock."""
+class CompraViewSet(
+    mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.CreateModelMixin,
+    mixins.UpdateModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet,
+):
+    """CRUD de compras. Editar ajusta el stock; eliminar es una baja lógica: la compra queda anulada y se devuelve el stock."""
 
     queryset = Compra.objects.select_related("proveedor").prefetch_related("detalles__insumo").order_by("-fecha", "-id_compra")
     serializer_class = CompraSerializer
+
+    def perform_destroy(self, instance):
+        anular_compra(instance)
 
     @action(detail=False, methods=["get"])
     def opciones(self, request):
         """GET /api/compras/opciones -> proveedores e insumos activos para armar el formulario."""
         insumos = Insumo.objects.filter(activo=True).order_by("nombre")
         return Response({
-            "proveedores": ProveedorOpcionSerializer(Proveedor.objects.order_by("nombre"), many=True).data,
+            "proveedores": ProveedorOpcionSerializer(Proveedor.objects.filter(activo=True).order_by("nombre"), many=True).data,
             "insumos": InsumoSerializer(insumos, many=True).data,
         })

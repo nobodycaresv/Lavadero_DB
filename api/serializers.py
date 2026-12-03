@@ -15,12 +15,30 @@ class EstadoSerializer(serializers.ModelSerializer):
         fields = ["id_estado", "tipo", "nombre"]
         read_only_fields = ["id_estado"]
 
+    def validate(self, attrs):
+        tipo = attrs.get("tipo", getattr(self.instance, "tipo", None))
+        nombre = (attrs.get("nombre", getattr(self.instance, "nombre", "")) or "").strip()
+        repetidos = Estado.objects.filter(tipo=tipo, nombre__iexact=nombre)
+        if self.instance is not None:
+            repetidos = repetidos.exclude(pk=self.instance.pk)
+        if repetidos.exists():
+            raise serializers.ValidationError({"nombre": "Ya existe un estado con ese nombre para ese tipo."})
+        return attrs
+
 
 class MedioPagoSerializer(serializers.ModelSerializer):
     class Meta:
         model = MedioPago
         fields = ["id_medio_pago", "nombre"]
         read_only_fields = ["id_medio_pago"]
+
+    def validate_nombre(self, value):
+        repetidos = MedioPago.objects.filter(nombre__iexact=value.strip())
+        if self.instance is not None:
+            repetidos = repetidos.exclude(pk=self.instance.pk)
+        if repetidos.exists():
+            raise serializers.ValidationError("Ya existe un medio de pago con ese nombre.")
+        return value
 
 
 class PagoSerializer(serializers.ModelSerializer):
@@ -87,6 +105,14 @@ class ServicioSerializer(serializers.ModelSerializer):
             "duracion": {"min_value": 1},
             "precio": {"min_value": 0},
         }
+
+    def validate_nombre_servicio(self, value):
+        repetidos = Servicio.objects.filter(nombre_servicio__iexact=value.strip())
+        if self.instance is not None:
+            repetidos = repetidos.exclude(pk=self.instance.pk)
+        if repetidos.exists():
+            raise serializers.ValidationError("Ya existe un servicio con ese nombre.")
+        return value
 
 
 class EmpleadoSerializer(serializers.ModelSerializer):

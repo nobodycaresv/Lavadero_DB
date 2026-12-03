@@ -139,6 +139,56 @@ document.querySelectorAll('[data-limite]').forEach(el => {
     if (modo === 'solo-hoy') { el.min = hoy; el.max = hoy; }
 });
 
+// Selectores de fecha y hora con el estilo del sistema (Flatpickr, 24 h, en español).
+// Mantienen el mismo formato del valor (AAAA-MM-DD, HH:MM, AAAA-MM-DDTHH:MM): el resto del código no cambia.
+// Si Flatpickr no carga (sin internet) quedan los campos nativos del navegador.
+if (window.flatpickr) {
+    if (flatpickr.l10ns && flatpickr.l10ns.es) flatpickr.localize(flatpickr.l10ns.es);
+    window.activarSelectorFecha = el => {
+        if (el._fp) return;
+        const tipo = el.type, min = el.min, max = el.max, obligatorio = el.required;
+        const cfg = {
+            time_24hr: true, minuteIncrement: 5, disableMobile: true, allowInput: false,
+            locale: { firstDayOfWeek: 1 },
+            enableTime: tipo !== 'date', noCalendar: tipo === 'time',
+            dateFormat: tipo === 'time' ? 'H:i' : tipo === 'date' ? 'Y-m-d' : 'Y-m-d\\TH:i',
+            altInput: true, altFormat: tipo === 'time' ? 'H:i \\h\\s' : tipo === 'date' ? 'D j M Y' : 'D j M Y · H:i \\h\\s',
+            altInputClass: el.className + ' fp-visible',
+            onReady: (_, __, fp) => {
+                const pie = document.createElement('div');
+                pie.className = 'fp-pie';
+                const btn = (t, f) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = f; pie.appendChild(b); };
+                btn(tipo === 'time' ? 'Ahora' : 'Hoy', () => { fp.setDate(new Date(), true); fp.close(); });
+                if (!obligatorio) btn('Limpiar', () => { fp.clear(); fp.close(); });
+                fp.calendarContainer.appendChild(pie);
+            },
+        };
+        if (tipo === 'time') { if (min) cfg.minTime = min; if (max) cfg.maxTime = max; }
+        else { if (min) cfg.minDate = min; if (max) cfg.maxDate = max; }
+        const fp = flatpickr(el, cfg);
+        el._fp = fp;
+        if (fp.altInput) { fp.altInput.required = obligatorio; fp.altInput.placeholder = tipo === 'time' ? 'Elegir hora' : 'Elegir fecha'; }
+        // El resto del código asigna .min / .max / .value: se los pasamos al selector.
+        const limite = (clave) => ({
+            set(v) { fp.set(tipo === 'time' ? (clave === 'min' ? 'minTime' : 'maxTime') : (clave === 'min' ? 'minDate' : 'maxDate'), v || undefined); },
+            get() { return ''; }, configurable: true,
+        });
+        // removeAttribute('min'/'max') también quita el límite del selector (ej. al editar una ficha de una fecha pasada).
+        const quitar = el.removeAttribute.bind(el);
+        el.removeAttribute = nombre => { if (nombre === 'min' || nombre === 'max') el[nombre] = ''; return quitar(nombre); };
+        Object.defineProperty(el, 'min', limite('min'));
+        Object.defineProperty(el, 'max', limite('max'));
+        let enSync = false;
+        const valorNativo = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+        Object.defineProperty(el, 'value', {
+            get() { return valorNativo.get.call(el); },
+            set(v) { valorNativo.set.call(el, v); if (enSync) return; enSync = true; try { fp.setDate(v || null, false); } finally { enSync = false; } },
+            configurable: true,
+        });
+    };
+    document.querySelectorAll('input[type="date"], input[type="time"], input[type="datetime-local"]').forEach(window.activarSelectorFecha);
+}
+
 // Pide un motivo de anulación con el mismo estilo de cartel. Devuelve el texto o null si cancela.
 function pedirMotivo(titulo, mensaje, textoAceptar = 'Anular', minimo = 5) {
     const escapar = txt => String(txt ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

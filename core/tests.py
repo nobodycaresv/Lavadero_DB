@@ -157,7 +157,7 @@ class EstadoVehiculoPublicoTests(TestCase):
         ficha = FichaTecnica.objects.create(
             turno=self.turno,
             empleado=self.emp,
-            fecha_hora_ingreso=timezone.now(),
+            fecha_hora_ingreso=timezone.localtime().replace(hour=0, minute=1),
             estado_pintura="Bueno",
             estado_vidrios="Bueno",
             estado_opticas="Bueno",

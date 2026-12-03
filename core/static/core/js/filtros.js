@@ -124,7 +124,7 @@
         const barra = document.createElement('div');
         barra.className = 'filtros-barra';
         barra.appendChild(buscador);
-        if (fecha) barra.appendChild(fecha);
+        if (fecha) { barra.appendChild(fecha); if (window.activarSelectorFecha) window.activarSelectorFecha(fecha); }
         controles.forEach(c => barra.appendChild(c.select));
         barra.appendChild(limpiar);
         tabla.parentNode.insertBefore(barra, tabla);

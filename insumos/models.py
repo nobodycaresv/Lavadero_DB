@@ -32,6 +32,7 @@ class Compra(models.Model):
     proveedor = models.ForeignKey("insumos.Proveedor", on_delete=models.PROTECT, related_name="compras")
     fecha = models.DateTimeField()
     total = models.DecimalField(max_digits=10, decimal_places=2)
+    anulada = models.BooleanField(default=False)
 
     def __str__(self):
         return f"Compra #{self.id_compra}"

@@ -197,3 +197,41 @@ class SeguimientoPublicoTests(Datos):
         self.assertEqual(self.consultar("AA999BB", c).status_code, 429)
         # volver a consultar una patente ya usada sigue permitido (cliente que refresca)
         self.assertEqual(self.consultar("AA000BB", c).status_code, 404)
+
+
+class FichaTurnoCanceladoTests(Datos):
+    def test_selector_y_alta_ignoran_turnos_cancelados(self):
+        cancelado = Estado.objects.create(tipo="turno", nombre="cancelado")
+        veh2 = Vehiculo.objects.create(cliente=self.cli, patente="ZZ111XX", marca="Fiat", modelo="Palio")
+        t = self.crear_turno(datetime.time(15, 0), vehiculo=veh2)
+        t.estado = cancelado
+        t.save()
+        ids = [x["id_turno"] for x in self.api.get("/api/fichas/turnos").data]
+        self.assertNotIn(t.id_turno, ids)
+        self.assertIn(self.turno.id_turno, ids)
+        r = self.api.post("/api/fichas", {
+            "turno": t.id_turno, "empleado": self.emp.pk, "fecha_hora_ingreso": timezone.now().isoformat(),
+            "estado_pintura": "Bueno", "estado_vidrios": "Bueno", "estado_opticas": "Bueno", "confirmada": True,
+        }, format="json")
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertIn("turno", r.data)
+
+    def test_no_se_cancela_turno_con_orden_vigente_y_no_se_crea_orden_en_turno_cancelado(self):
+        Estado.objects.get_or_create(tipo="turno", nombre="cancelado")
+        r = self.api.patch(f"/api/turnos/{self.turno.id_turno}/cancelar", {}, format="json")
+        self.assertEqual(r.status_code, 400, r.content)
+        # con la orden anulada, sí se puede cancelar
+        OrdenTrabajo.objects.filter(pk=self.orden.pk).update(anulada=True)
+        Factura.objects.all().delete()
+        r = self.api.patch(f"/api/turnos/{self.turno.id_turno}/cancelar", {}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        # turno cancelado con ficha confirmada y sin orden: no admite orden nueva
+        veh2 = Vehiculo.objects.create(cliente=self.cli, patente="QQ222WW", marca="Fiat", modelo="Palio")
+        t2 = self.crear_turno(datetime.time(17, 0), vehiculo=veh2)
+        f2 = FichaTecnica.objects.create(
+            turno=t2, empleado=self.emp, fecha_hora_ingreso=timezone.now(), estado_pintura="B",
+            estado_vidrios="B", estado_opticas="B", confirmada=True)
+        self.api.patch(f"/api/turnos/{t2.id_turno}/cancelar", {}, format="json")
+        r = self.api.post("/api/ordenes", {"ficha_tecnica": f2.pk, "estado": self.e_orden.pk,
+                                           "hora_inicio": "23:00"}, format="json")
+        self.assertEqual(r.status_code, 400, r.content)

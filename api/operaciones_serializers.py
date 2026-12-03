@@ -53,6 +53,12 @@ class FichaTecnicaSerializer(serializers.ModelSerializer):
     def validate_estado_opticas(self, value):
         return self._validar_texto(value, "estado de ópticas")
 
+    def validate_turno(self, value):
+        mismo_turno = self.instance is not None and self.instance.turno_id == value.pk
+        if not mismo_turno and value.estado and value.estado.nombre.strip().lower() == "cancelado":
+            raise serializers.ValidationError("El turno está cancelado: no se puede crear una ficha sobre él.")
+        return value
+
     def validate_empleado(self, value):
         if not value.activo:
             if self.instance and self.instance.empleado_id == value.id_empleado:
@@ -207,6 +213,9 @@ class OrdenTrabajoSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 "La ficha técnica debe estar confirmada antes de crear una orden de trabajo."
             )
+        turno_estado = value.turno.estado.nombre.strip().lower() if value.turno.estado else ""
+        if turno_estado == "cancelado" and not (self.instance and self.instance.ficha_tecnica_id == value.pk):
+            raise serializers.ValidationError("El turno de esta ficha está cancelado: no se puede crear una orden.")
         return value
 
     def validate_estado(self, value):

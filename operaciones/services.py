@@ -619,6 +619,12 @@ def cambiar_estado_turno(turno_id: int, nuevo_estado_nombre: str) -> Turno:
         if choque.exists():
             raise ValidationError("Ya existe otro turno activo en esa fecha y bloque horario.")
 
+    if estado_destino_nombre == "cancelado":
+        ficha = getattr(turno, "ficha_tecnica", None)
+        orden = getattr(ficha, "orden_trabajo", None) if ficha else None
+        if orden is not None and not orden.anulada:
+            raise ValidationError("No se puede cancelar el turno: ya tiene una orden de trabajo vigente. Anulá primero la orden.")
+
     campos_a_guardar = ["estado"]
     if estado_destino_nombre == "confirmado":
         # IMPORTANTE: Al pasar a confirmado se persisten Cliente y Vehiculo y se vinculan al Turno.
